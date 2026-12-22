@@ -2,6 +2,11 @@
 
 A modern neon-vector reimagining of the 1981 arcade classic **Qix**, playable both as a single self-contained HTML5 file and as a native macOS application.
 
+### Direct Downloads
+- **macOS App (`ZONER.app`)**: [Download `ZONER-macOS.zip`](https://github.com/avdezign/zoner/releases/latest/download/ZONER-macOS.zip)
+- **Standalone HTML5 Game**: [Download `ZONER.html`](https://github.com/avdezign/zoner/releases/latest/download/ZONER.html)
+- **Release Notes & All Assets**: [Latest Release (`v1.0.0`)](https://github.com/avdezign/zoner/releases/latest)
+
 ## Features
 
 - **Starter-to-Overdrive Difficulty Modes**:
@@ -16,10 +21,10 @@ A modern neon-vector reimagining of the 1981 arcade classic **Qix**, playable bo
 ## How to Play
 
 ### Option 1: Standalone HTML5 (Any OS / Browser)
-Download and double-click `ZONER.html` — it has zero external dependencies and runs completely offline in Safari, Chrome, Firefox, or Edge.
+Download [ZONER.html](https://github.com/avdezign/zoner/releases/latest/download/ZONER.html) and double-click it — it has zero external dependencies and runs completely offline in Safari, Chrome, Firefox, or Edge.
 
 ### Option 2: Native macOS Application
-Download `ZONER-macOS.zip` from the [Latest Release](https://github.com/avdezign/zoner/releases/latest), unzip, and double-click `ZONER.app`.
+Download [ZONER-macOS.zip](https://github.com/avdezign/zoner/releases/latest/download/ZONER-macOS.zip) from the [Latest Release](https://github.com/avdezign/zoner/releases/latest), unzip, and double-click `ZONER.app`.
 
 *(If macOS prompts on first launch because the app is ad-hoc signed, right-click `ZONER.app` → **Open**.)*
 
