@@ -1,0 +1,3252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ZONER — Modern Arcade Qix</title>
+<style>
+  :root {
+    --bg: #050712;
+    --panel: rgba(10, 15, 34, 0.84);
+    --panel-border: rgba(86, 204, 255, 0.28);
+    --cyan: #38e8ff;
+    --magenta: #ff3cac;
+    --gold: #ffbe3b;
+    --emerald: #2ef2a6;
+    --crimson: #ff3b6b;
+    --text: #eef6ff;
+    --muted: #8ea4cc;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #0d1433 0%, #050712 72%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
+
+  /* Top HUD Bar */
+  #hud {
+    height: 62px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: linear-gradient(180deg, rgba(8, 12, 28, 0.96) 0%, rgba(8, 12, 28, 0.72) 100%);
+    border-bottom: 1px solid rgba(56, 232, 255, 0.2);
+    z-index: 10;
+    flex-shrink: 0;
+  }
+
+  .hud-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 185px;
+  }
+
+  .logo-mark {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    background: linear-gradient(90deg, #38e8ff 0%, #a57bff 50%, #ff3cac 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 22px rgba(56, 232, 255, 0.35);
+  }
+
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 4px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: 1px solid rgba(56, 232, 255, 0.4);
+    background: rgba(56, 232, 255, 0.12);
+    color: var(--cyan);
+  }
+
+  .badge.starter { border-color: rgba(46, 242, 166, 0.55); background: rgba(46, 242, 166, 0.15); color: var(--emerald); }
+  .badge.standard { border-color: rgba(56, 232, 255, 0.55); background: rgba(56, 232, 255, 0.15); color: var(--cyan); }
+  .badge.arcade { border-color: rgba(255, 190, 59, 0.55); background: rgba(255, 190, 59, 0.15); color: var(--gold); }
+  .badge.overdrive { border-color: rgba(255, 60, 172, 0.6); background: rgba(255, 60, 172, 0.18); color: var(--magenta); }
+
+  /* Zone Progress Center */
+  .hud-progress {
+    flex: 1;
+    min-width: 170px;
+    max-width: 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .progress-labels {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .progress-pct {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .progress-track {
+    position: relative;
+    height: 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #25b8ff 0%, #38e8ff 65%, #2ef2a6 100%);
+    box-shadow: 0 0 14px rgba(56, 232, 255, 0.65);
+    transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .progress-fill.cleared {
+    background: linear-gradient(90deg, #2ef2a6 0%, #ffbe3b 100%);
+    box-shadow: 0 0 18px rgba(46, 242, 166, 0.8);
+  }
+
+  .progress-target-marker {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #fff;
+    box-shadow: 0 0 8px #fff;
+    left: 70%;
+  }
+
+  /* Stats & Controls */
+  .hud-stats {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .stat-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.15;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .stat-value {
+    font-size: 17px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .stat-value.gold { color: var(--gold); }
+  .stat-value.cyan { color: var(--cyan); }
+
+  .lives-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 72px;
+    justify-content: flex-end;
+  }
+
+  .life-gem {
+    width: 11px;
+    height: 11px;
+    transform: rotate(45deg);
+    background: linear-gradient(135deg, #ffffff 0%, #38e8ff 50%, #ff3cac 100%);
+    box-shadow: 0 0 8px rgba(56, 232, 255, 0.85);
+    border-radius: 2px;
+  }
+
+  .hud-buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+  }
+
+  .icon-btn:hover {
+    background: rgba(56, 232, 255, 0.18);
+    border-color: rgba(56, 232, 255, 0.5);
+  }
+
+  .icon-btn.danger:hover {
+    background: rgba(255, 59, 107, 0.24);
+    border-color: rgba(255, 59, 107, 0.65);
+    color: #ffd6e0;
+  }
+
+  .icon-btn.off {
+    opacity: 0.45;
+  }
+
+  /* Canvas Arena Wrapper */
+  #stage-wrap {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Footer Control Strip */
+  #footer-bar {
+    min-height: 36px;
+    padding: 6px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--muted);
+    background: rgba(5, 8, 20, 0.92);
+    border-top: 1px solid rgba(56, 232, 255, 0.12);
+    z-index: 10;
+    flex-shrink: 0;
+  }
+
+  .key-hints {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .hint-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  kbd {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: var(--text);
+  }
+
+  .status-pill {
+    font-weight: 600;
+    color: var(--cyan);
+    letter-spacing: 0.04em;
+  }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, rgba(6, 10, 26, 0.62) 0%, rgba(4, 6, 16, 0.86) 100%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 25;
+    padding: 20px;
+    transition: opacity 0.22s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 650px;
+    background: linear-gradient(160deg, rgba(13, 20, 44, 0.94) 0%, rgba(8, 12, 28, 0.96) 100%);
+    border: 1px solid rgba(56, 232, 255, 0.34);
+    border-radius: 20px;
+    padding: 28px 32px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.68), 0 0 40px rgba(56, 232, 255, 0.14);
+    text-align: center;
+  }
+
+  .title-hero {
+    font-size: 56px;
+    font-weight: 900;
+    letter-spacing: 0.22em;
+    padding-left: 0.22em;
+    background: linear-gradient(100deg, #38e8ff 0%, #8e8dff 45%, #ff3cac 85%, #ffbe3b 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 24px rgba(56, 232, 255, 0.4));
+    line-height: 1.05;
+  }
+
+  .subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .diff-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin: 22px 0 18px;
+    text-align: left;
+  }
+
+  .diff-card {
+    position: relative;
+    padding: 13px 14px;
+    border-radius: 13px;
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.035);
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  .diff-card:hover {
+    border-color: rgba(56, 232, 255, 0.45);
+    background: rgba(56, 232, 255, 0.08);
+    transform: translateY(-1px);
+  }
+
+  .diff-card.selected {
+    border-color: var(--cyan);
+    background: rgba(56, 232, 255, 0.14);
+    box-shadow: 0 0 20px rgba(56, 232, 255, 0.22);
+  }
+
+  .diff-card.selected[data-diff="starter"] {
+    border-color: var(--emerald);
+    background: rgba(46, 242, 166, 0.13);
+    box-shadow: 0 0 22px rgba(46, 242, 166, 0.22);
+  }
+
+  .diff-card.selected[data-diff="arcade"] {
+    border-color: var(--gold);
+    background: rgba(255, 190, 59, 0.13);
+    box-shadow: 0 0 22px rgba(255, 190, 59, 0.22);
+  }
+
+  .diff-card.selected[data-diff="overdrive"] {
+    border-color: var(--magenta);
+    background: rgba(255, 60, 172, 0.15);
+    box-shadow: 0 0 22px rgba(255, 60, 172, 0.24);
+  }
+
+  .diff-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .diff-name {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .diff-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text);
+  }
+
+  .diff-desc {
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .primary-btn {
+    width: 100%;
+    padding: 14px 24px;
+    border-radius: 13px;
+    border: none;
+    background: linear-gradient(95deg, #21d4fd 0%, #7d5fff 50%, #ff3cac 100%);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(56, 232, 255, 0.32);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+  }
+
+  .primary-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+    box-shadow: 0 14px 36px rgba(255, 60, 172, 0.42);
+  }
+
+  .primary-btn:active {
+    transform: translateY(1px);
+  }
+
+  .secondary-btn {
+    padding: 11px 18px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .secondary-btn:hover {
+    background: rgba(56, 232, 255, 0.16);
+    border-color: rgba(56, 232, 255, 0.5);
+  }
+
+  .how-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 16px;
+    text-align: left;
+  }
+
+  .how-box {
+    padding: 10px 11px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  .how-box strong {
+    display: block;
+    color: var(--text);
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+
+  .summary-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 20px 0 22px;
+  }
+
+  .summary-tile {
+    padding: 14px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .summary-tile .label {
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .summary-tile .val {
+    margin-top: 4px;
+    font-size: 24px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  .btn-row .primary-btn {
+    flex: 1;
+  }
+
+  .banner-toast {
+    position: absolute;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    padding: 10px 22px;
+    border-radius: 999px;
+    background: rgba(10, 16, 38, 0.92);
+    border: 1px solid rgba(56, 232, 255, 0.55);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5), 0 0 20px rgba(56, 232, 255, 0.3);
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #fff;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 20;
+    white-space: nowrap;
+  }
+
+  .banner-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (max-width: 980px) {
+    #hud { padding: 0 12px; gap: 10px; }
+    .hud-brand { min-width: auto; gap: 8px; }
+    .hud-stats { gap: 10px; }
+    .stat-value { font-size: 15px; }
+    .progress-pct { font-size: 14px; }
+  }
+
+  @media (max-width: 780px) {
+    #hud { padding: 0 10px; gap: 8px; }
+    .hud-brand { min-width: auto; }
+    .logo-mark { font-size: 18px; }
+    .diff-grid, .how-grid { grid-template-columns: 1fr; }
+    .card { padding: 20px; }
+    .title-hero { font-size: 40px; }
+    #footer-bar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- HUD -->
+  <header id="hud">
+    <div class="hud-brand">
+      <div class="logo-mark">ZONER</div>
+      <span id="diffBadge" class="badge starter">STARTER</span>
+      <span id="levelBadge" class="badge">LV 1</span>
+    </div>
+
+    <div class="hud-progress">
+      <div class="progress-labels">
+        <span>ZONE CLAIMED <strong id="pctValue" class="progress-pct">0.0%</strong></span>
+        <span>TARGET <strong id="targetValue">70%</strong></span>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
+        <div id="targetMarker" class="progress-target-marker"></div>
+      </div>
+    </div>
+
+    <div class="hud-stats">
+      <div class="stat-block">
+        <span class="stat-label">Score</span>
+        <span id="scoreValue" class="stat-value cyan">0</span>
+      </div>
+      <div class="stat-block">
+        <span class="stat-label">Best</span>
+        <span id="highScoreValue" class="stat-value gold">0</span>
+      </div>
+      <div class="stat-block">
+        <span class="stat-label">Mult</span>
+        <span id="multValue" class="stat-value">1×</span>
+      </div>
+      <div class="lives-row" id="livesRow" title="Remaining Lives"></div>
+      <div class="hud-buttons">
+        <button id="musicBtn" class="icon-btn" title="Toggle Music (M)">♪ Music</button>
+        <button id="sfxBtn" class="icon-btn" title="Toggle Sound Effects (N)">🔊 SFX</button>
+        <button id="pauseBtn" class="icon-btn" title="Pause Game (P)">⏸</button>
+        <button id="quitBtn" class="icon-btn danger" title="Return to Title / Quit Game">⌂ Quit</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Playfield Canvas -->
+  <main id="stage-wrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="toast" class="banner-toast">ZONE 1 — CLAIM 70%</div>
+
+    <!-- Title / Difficulty Screen -->
+    <section id="titleOverlay" class="overlay">
+      <div class="card">
+        <div class="title-hero">ZONER</div>
+        <div class="subtitle">1981 Qix Reimagined • Neon Vector Territory Arcade</div>
+
+        <div class="diff-grid" id="diffGrid">
+          <div class="diff-card selected" data-diff="starter">
+            <div class="diff-head">
+              <span class="diff-name" style="color: var(--emerald)">Starter</span>
+              <span class="diff-tag" style="color: var(--emerald)">Recommended</span>
+            </div>
+            <div class="diff-desc">70% target • 5 lives • Relaxed Qix &amp; Sparx • Gentle Fuse • Push-to-Draw Assist enabled.</div>
+          </div>
+
+          <div class="diff-card" data-diff="standard">
+            <div class="diff-head">
+              <span class="diff-name" style="color: var(--cyan)">Standard</span>
+              <span class="diff-tag">1.25× Pts</span>
+            </div>
+            <div class="diff-desc">75% target • 4 lives • Modern balanced arcade pace • Push-to-Draw enabled.</div>
+          </div>
+
+          <div class="diff-card" data-diff="arcade">
+            <div class="diff-head">
+              <span class="diff-name" style="color: var(--gold)">Arcade 1981</span>
+              <span class="diff-tag">1.5× Pts</span>
+            </div>
+            <div class="diff-desc">75% target • 3 lives • Classic Qix speed &amp; Super Sparx • Hold Space/Shift to draw.</div>
+          </div>
+
+          <div class="diff-card" data-diff="overdrive">
+            <div class="diff-head">
+              <span class="diff-name" style="color: var(--magenta)">Overdrive</span>
+              <span class="diff-tag">2.0× Pts</span>
+            </div>
+            <div class="diff-desc">80% target • Twin Qix from Lv 2 • High-voltage Sparx • Instant Fuse burn.</div>
+          </div>
+        </div>
+
+        <button id="startBtn" class="primary-btn">Launch Zone 1</button>
+
+        <div class="how-grid">
+          <div class="how-box">
+            <strong>1. Carve Territory</strong>
+            Move with <b>Arrows / WASD</b>. Draw into open space and reconnect to the border to seal off regions away from the Qix.
+          </div>
+          <div class="how-box">
+            <strong>2. Fast vs Slow (2×)</strong>
+            <b>Space / Z</b> = Fast Cyan Draw (1×). Hold <b>Shift / X</b> = Slow Gold Draw for <b>2× Bonus Score</b>!
+          </div>
+          <div class="how-box">
+            <strong>3. Dodge &amp; Split</strong>
+            Avoid the Qix hitting your line, Sparx on the rail, and the Fuse if you stall. Slice between Twin Qix to earn a <b>Split Bonus</b>!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="pauseOverlay" class="overlay hidden">
+      <div class="card" style="max-width: 440px;">
+        <h2 style="font-size: 32px; letter-spacing: 0.16em; margin-bottom: 8px;">PAUSED</h2>
+        <p style="color: var(--muted); font-size: 13px; margin-bottom: 22px;">
+          Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume defending the grid.
+        </p>
+        <div class="btn-row">
+          <button id="resumeBtn" class="primary-btn">Resume</button>
+          <button id="menuFromPauseBtn" class="secondary-btn">Title Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Clear Overlay -->
+    <section id="levelOverlay" class="overlay hidden">
+      <div class="card" style="max-width: 500px;">
+        <div id="clearSubtitle" class="subtitle" style="color: var(--emerald); margin-top: 0;">SECTOR SECURED</div>
+        <h2 id="clearTitle" style="font-size: 34px; letter-spacing: 0.14em; margin-top: 4px;">ZONE 1 CLEARED!</h2>
+        <div class="summary-stats">
+          <div class="summary-tile">
+            <div class="label">Claimed</div>
+            <div id="clearPct" class="val" style="color: var(--cyan)">78.4%</div>
+          </div>
+          <div class="summary-tile">
+            <div class="label">Over-Claim Bonus</div>
+            <div id="clearBonus" class="val" style="color: var(--gold)">+8,000</div>
+          </div>
+          <div class="summary-tile">
+            <div class="label">Total Score</div>
+            <div id="clearScore" class="val" style="color: var(--emerald)">14,500</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="nextLevelBtn" class="primary-btn">Enter Next Zone</button>
+          <button id="menuFromClearBtn" class="secondary-btn">Quit to Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="gameOverOverlay" class="overlay hidden">
+      <div class="card" style="max-width: 500px;">
+        <div class="subtitle" style="color: var(--crimson); margin-top: 0;">GRID SIGNAL LOST</div>
+        <h2 style="font-size: 36px; letter-spacing: 0.16em; margin-top: 4px;">GAME OVER</h2>
+        <div class="summary-stats">
+          <div class="summary-tile">
+            <div class="label">Final Score</div>
+            <div id="finalScore" class="val" style="color: var(--cyan)">0</div>
+          </div>
+          <div class="summary-tile">
+            <div class="label">Zone Reached</div>
+            <div id="finalLevel" class="val" style="color: var(--magenta)">1</div>
+          </div>
+          <div class="summary-tile">
+            <div class="label">Best Score</div>
+            <div id="finalBest" class="val" style="color: var(--gold)">0</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="retryBtn" class="primary-btn">Play Again</button>
+          <button id="menuFromOverBtn" class="secondary-btn">Change Difficulty</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer Controls -->
+  <footer id="footer-bar">
+    <div class="key-hints">
+      <span class="hint-item"><kbd>←↑↓→</kbd> / <kbd>WASD</kbd> Move</span>
+      <span class="hint-item"><kbd>Space</kbd> / <kbd>Z</kbd> Fast Draw (1×)</span>
+      <span class="hint-item"><kbd>Shift</kbd> / <kbd>X</kbd> Slow Draw (2× Gold)</span>
+      <span class="hint-item"><kbd>P</kbd> Pause</span>
+      <span class="hint-item"><kbd>M</kbd> Music</span>
+    </div>
+    <div id="modeHint" class="status-pill">Starter Assist: Push into arena to draw • Hold Shift for 2× Slow Draw</div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+   *  ZONER — MODERN ARCADE QIX ENGINE
+   *  Single-file HTML5 Canvas + Procedural Web Audio Synth Engine
+   * ========================================================================= */
+
+  // Cell state enum
+  const EMPTY = 0;
+  const PERIMETER = 1;
+  const CLAIMED_FAST = 2;
+  const CLAIMED_SLOW = 3;
+  const TRAIL = 4;
+  const OLD_WALL = 5;
+
+  // Logical playfield grid (crisp 16:11 arcade aspect)
+  const GRID_W = 160;
+  const GRID_H = 110;
+  const GRID_SIZE = GRID_W * GRID_H;
+  const TOTAL_INTERIOR = (GRID_W - 2) * (GRID_H - 2);
+
+  // 4-way directions: 0=Right, 1=Down, 2=Left, 3=Up
+  const DX = [1, 0, -1, 0];
+  const DY = [0, 1, 0, -1];
+
+  // Difficulty Definitions (STARTER is default!)
+  const DIFFICULTIES = {
+    starter: {
+      id: 'starter',
+      label: 'STARTER',
+      badgeClass: 'starter',
+      lives: 5,
+      extraLifeStep: 30000,
+      targetPct: (lv) => (lv <= 2 ? 70 : 75),
+      qixSpeed: 21,
+      qixSpeedPerLevel: 2.2,
+      qixErratic: 0.45,
+      twinQixLevel: 4,
+      sparkSpeed: 20,
+      sparkSpeedPerLevel: 2.0,
+      sparkInterval: 34,
+      maxSparx: 4,
+      superSparxLevel: 99, // No Super Sparx in Starter
+      fuseGrace: 1.45,
+      fuseSpeed: 16,
+      fuseResetOnMove: 'reset', // extinguishes when player resumes
+      pushToDraw: true,
+      scoreMult: 1.0,
+      hint: 'Starter Assist: Push into arena to Fast Draw • Hold Shift for 2× Gold Slow Draw'
+    },
+    standard: {
+      id: 'standard',
+      label: 'STANDARD',
+      badgeClass: 'standard',
+      lives: 4,
+      extraLifeStep: 40000,
+      targetPct: () => 75,
+      qixSpeed: 30,
+      qixSpeedPerLevel: 3.0,
+      qixErratic: 0.85,
+      twinQixLevel: 3,
+      sparkSpeed: 27,
+      sparkSpeedPerLevel: 2.6,
+      sparkInterval: 25,
+      maxSparx: 5,
+      superSparxLevel: 4,
+      fuseGrace: 0.75,
+      fuseSpeed: 24,
+      fuseResetOnMove: 'cool',
+      pushToDraw: true,
+      scoreMult: 1.25,
+      hint: 'Standard Mode: Push or hold Space to Fast Draw • Hold Shift for 2× Gold Slow Draw'
+    },
+    arcade: {
+      id: 'arcade',
+      label: 'ARCADE 1981',
+      badgeClass: 'arcade',
+      lives: 3,
+      extraLifeStep: 50000,
+      targetPct: () => 75,
+      qixSpeed: 37,
+      qixSpeedPerLevel: 3.5,
+      qixErratic: 1.2,
+      twinQixLevel: 3,
+      sparkSpeed: 33,
+      sparkSpeedPerLevel: 3.0,
+      sparkInterval: 19,
+      maxSparx: 6,
+      superSparxLevel: 2,
+      fuseGrace: 0.35,
+      fuseSpeed: 32,
+      fuseResetOnMove: 'pause',
+      pushToDraw: false,
+      scoreMult: 1.5,
+      hint: 'Arcade 1981 Mode: Hold Space/Z (Fast) or Shift/X (2× Slow) to leave the border'
+    },
+    overdrive: {
+      id: 'overdrive',
+      label: 'OVERDRIVE',
+      badgeClass: 'overdrive',
+      lives: 3,
+      extraLifeStep: 60000,
+      targetPct: () => 80,
+      qixSpeed: 45,
+      qixSpeedPerLevel: 4.0,
+      qixErratic: 1.6,
+      twinQixLevel: 2,
+      sparkSpeed: 40,
+      sparkSpeedPerLevel: 3.4,
+      sparkInterval: 14,
+      maxSparx: 7,
+      superSparxLevel: 1,
+      fuseGrace: 0.12,
+      fuseSpeed: 42,
+      fuseResetOnMove: 'pause',
+      pushToDraw: false,
+      scoreMult: 2.0,
+      hint: 'Overdrive Mode: Hold Space/Z or Shift/X to draw • Twin Qix from Zone 2 • Watch the Fuse!'
+    }
+  };
+
+  // Level Visual Themes (modern neon palettes)
+  const THEMES = [
+    {
+      name: 'CYBER PULSE',
+      bgTop: '#070b1e', bgBot: '#040611',
+      gridLine: 'rgba(56, 232, 255, 0.065)',
+      perimeter: '#48ecff',
+      perimeterGlow: 'rgba(56, 232, 255, 0.7)',
+      fastFill: '#123e6b', fastGrid: 'rgba(56, 232, 255, 0.24)', fastEdge: '#38e8ff',
+      slowFill: '#5c214a', slowGrid: 'rgba(255, 190, 59, 0.26)', slowEdge: '#ffbe3b',
+      qixHues: [190, 295, 330],
+      musicRoot: 57 // A3
+    },
+    {
+      name: 'EMERALD MATRIX',
+      bgTop: '#061a18', bgBot: '#030b0c',
+      gridLine: 'rgba(46, 242, 166, 0.065)',
+      perimeter: '#36f5b0',
+      perimeterGlow: 'rgba(46, 242, 166, 0.7)',
+      fastFill: '#0f473c', fastGrid: 'rgba(46, 242, 166, 0.24)', fastEdge: '#2ef2a6',
+      slowFill: '#5d3a12', slowGrid: 'rgba(255, 210, 76, 0.28)', slowEdge: '#ffd24c',
+      qixHues: [152, 46, 195],
+      musicRoot: 60 // C4
+    },
+    {
+      name: 'SYNTH MAGENTA',
+      bgTop: '#1a0826', bgBot: '#080412',
+      gridLine: 'rgba(255, 60, 172, 0.07)',
+      perimeter: '#ff52b8',
+      perimeterGlow: 'rgba(255, 60, 172, 0.72)',
+      fastFill: '#3b155e', fastGrid: 'rgba(176, 118, 255, 0.26)', fastEdge: '#b87cff',
+      slowFill: '#642434', slowGrid: 'rgba(255, 176, 68, 0.28)', slowEdge: '#ffb044',
+      qixHues: [322, 265, 195],
+      musicRoot: 62 // D4
+    },
+    {
+      name: 'SOLAR CRIMSON',
+      bgTop: '#1f0915', bgBot: '#0a0409',
+      gridLine: 'rgba(255, 92, 92, 0.07)',
+      perimeter: '#ff667a',
+      perimeterGlow: 'rgba(255, 80, 110, 0.72)',
+      fastFill: '#1a3860', fastGrid: 'rgba(84, 210, 255, 0.25)', fastEdge: '#54d2ff',
+      slowFill: '#6b2218', slowGrid: 'rgba(255, 196, 64, 0.28)', slowEdge: '#ffc440',
+      qixHues: [350, 32, 200],
+      musicRoot: 64 // E4
+    }
+  ];
+
+  /* =========================================================================
+   *  PROCEDURAL SYNTHWAVE WEB AUDIO ENGINE
+   * ========================================================================= */
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.musicBus = null;
+      this.sfxBus = null;
+      this.delay = null;
+      this.musicEnabled = true;
+      this.sfxEnabled = true;
+      this.drawOsc = null;
+      this.drawOsc2 = null;
+      this.drawGain = null;
+      this.drawFilter = null;
+      this.fuseNoise = null;
+      this.fuseGain = null;
+      this.musicTimer = null;
+      this.stepIndex = 0;
+      this.intensity = 0;
+      this.musicRoot = 57;
+      this.noiseBuffer = null;
+    }
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+
+      // Master compressor for warm punchy arcade loudness without clipping
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 18;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.16;
+
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.82;
+      this.master.connect(comp);
+      comp.connect(this.ctx.destination);
+
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.value = this.musicEnabled ? 0.34 : 0.0;
+      this.musicBus.connect(this.master);
+
+      this.sfxBus = this.ctx.createGain();
+      this.sfxBus.gain.value = this.sfxEnabled ? 0.72 : 0.0;
+      this.sfxBus.connect(this.master);
+
+      // Stereo-like feedback echo for lush modern synth atmosphere
+      this.delay = this.ctx.createDelay(0.5);
+      this.delay.delayTime.value = 0.22;
+      const delayFb = this.ctx.createGain();
+      delayFb.gain.value = 0.28;
+      const delayFilter = this.ctx.createBiquadFilter();
+      delayFilter.type = 'lowpass';
+      delayFilter.frequency.value = 2400;
+      this.delay.connect(delayFilter);
+      delayFilter.connect(delayFb);
+      delayFb.connect(this.delay);
+      delayFilter.connect(this.master);
+
+      // Reusable white noise buffer
+      const bufSize = this.ctx.sampleRate * 1.5;
+      this.noiseBuffer = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+      this.startMusicLoop();
+    }
+
+    midiToFreq(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
+    }
+
+    setMusicEnabled(v) {
+      this.musicEnabled = v;
+      if (this.musicBus && this.ctx) {
+        this.musicBus.gain.setTargetAtTime(v ? 0.34 : 0.0, this.ctx.currentTime, 0.05);
+      }
+    }
+
+    setSfxEnabled(v) {
+      this.sfxEnabled = v;
+      if (this.sfxBus && this.ctx) {
+        this.sfxBus.gain.setTargetAtTime(v ? 0.72 : 0.0, this.ctx.currentTime, 0.04);
+      }
+      if (!v) {
+        this.stopDrawHum();
+        this.stopFuseSound();
+      }
+    }
+
+    startMusicLoop() {
+      if (this.musicTimer) clearInterval(this.musicTimer);
+      const bassPattern = [0, 0, 12, 0, 7, 0, 10, 7, 0, 0, 12, 0, 5, 5, 7, 10];
+      const arpPattern = [12, 15, 19, 24, 19, 15, 22, 19];
+      this.musicTimer = setInterval(() => {
+        if (!this.ctx || this.ctx.state !== 'running' || !this.musicEnabled) return;
+        if (game.mode !== 'PLAYING') return;
+
+        const now = this.ctx.currentTime;
+        const step = this.stepIndex++;
+        const root = this.musicRoot - 24; // deep bass octave
+        const bassNote = root + bassPattern[step % bassPattern.length];
+
+        // Synthwave pulsing bass
+        const osc = this.ctx.createOscillator();
+        const filt = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(this.midiToFreq(bassNote), now);
+        filt.type = 'lowpass';
+        const cutoff = 320 + this.intensity * 620 + (step % 4 === 0 ? 320 : 0);
+        filt.frequency.setValueAtTime(cutoff, now);
+        filt.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+        filt.Q.value = 3.2;
+
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.26, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.155);
+
+        osc.connect(filt);
+        filt.connect(g);
+        g.connect(this.musicBus);
+        osc.start(now);
+        osc.stop(now + 0.17);
+
+        // Shimmering high arp every 2nd step (brightens as claimed % rises)
+        if (step % 2 === 0) {
+          const arpMidi = this.musicRoot + arpPattern[(step >> 1) % arpPattern.length];
+          const aOsc = this.ctx.createOscillator();
+          const aGain = this.ctx.createGain();
+          aOsc.type = 'triangle';
+          aOsc.frequency.setValueAtTime(this.midiToFreq(arpMidi), now);
+          const vol = 0.065 + this.intensity * 0.06;
+          aGain.gain.setValueAtTime(0.001, now);
+          aGain.gain.linearRampToValueAtTime(vol, now + 0.015);
+          aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          aOsc.connect(aGain);
+          aGain.connect(this.musicBus);
+          aGain.connect(this.delay);
+          aOsc.start(now);
+          aOsc.stop(now + 0.25);
+        }
+
+        // Subtle crisp hi-hat tick when intensity > 0.35
+        if (this.intensity > 0.3 && step % 2 === 1 && this.noiseBuffer) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const hp = this.ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 7800;
+          const hg = this.ctx.createGain();
+          hg.gain.setValueAtTime(0.045 * this.intensity, now);
+          hg.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          src.connect(hp);
+          hp.connect(hg);
+          hg.connect(this.musicBus);
+          src.start(now);
+          src.stop(now + 0.05);
+        }
+      }, 155);
+    }
+
+    updateDrawHum(active, isSlow, trailLen) {
+      if (!this.ctx || !this.sfxEnabled || !active) {
+        this.stopDrawHum();
+        return;
+      }
+      const now = this.ctx.currentTime;
+      if (!this.drawOsc) {
+        this.drawOsc = this.ctx.createOscillator();
+        this.drawOsc2 = this.ctx.createOscillator();
+        this.drawFilter = this.ctx.createBiquadFilter();
+        this.drawGain = this.ctx.createGain();
+
+        this.drawOsc.type = isSlow ? 'triangle' : 'sawtooth';
+        this.drawOsc2.type = 'sine';
+        this.drawFilter.type = 'bandpass';
+        this.drawFilter.Q.value = 3.5;
+
+        this.drawGain.gain.setValueAtTime(0.001, now);
+        this.drawGain.gain.linearRampToValueAtTime(0.11, now + 0.05);
+
+        this.drawOsc.connect(this.drawFilter);
+        this.drawOsc2.connect(this.drawFilter);
+        this.drawFilter.connect(this.drawGain);
+        this.drawGain.connect(this.sfxBus);
+
+        this.drawOsc.start(now);
+        this.drawOsc2.start(now);
+      }
+      const baseFreq = isSlow ? 170 : 255;
+      const pitch = baseFreq + Math.min(trailLen * 2.4, 280);
+      this.drawOsc.type = isSlow ? 'triangle' : 'sawtooth';
+      this.drawOsc.frequency.setTargetAtTime(pitch, now, 0.04);
+      this.drawOsc2.frequency.setTargetAtTime(pitch * (isSlow ? 1.5 : 2.0), now, 0.04);
+      this.drawFilter.frequency.setTargetAtTime(pitch * 2.4, now, 0.05);
+    }
+
+    stopDrawHum() {
+      if (!this.drawOsc || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      try {
+        this.drawGain.gain.cancelScheduledValues(now);
+        this.drawGain.gain.setTargetAtTime(0.0001, now, 0.025);
+        const o1 = this.drawOsc, o2 = this.drawOsc2;
+        setTimeout(() => {
+          try { o1.stop(); o2.stop(); } catch (_) {}
+        }, 90);
+      } catch (_) {}
+      this.drawOsc = null;
+      this.drawOsc2 = null;
+      this.drawGain = null;
+      this.drawFilter = null;
+    }
+
+    updateFuseSound(active, urgency) {
+      if (!this.ctx || !this.sfxEnabled || !active || !this.noiseBuffer) {
+        this.stopFuseSound();
+        return;
+      }
+      const now = this.ctx.currentTime;
+      if (!this.fuseNoise) {
+        this.fuseNoise = this.ctx.createBufferSource();
+        this.fuseNoise.buffer = this.noiseBuffer;
+        this.fuseNoise.loop = true;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 3200;
+        bp.Q.value = 1.8;
+        this.fuseGain = this.ctx.createGain();
+        this.fuseGain.gain.setValueAtTime(0.001, now);
+        this.fuseGain.gain.linearRampToValueAtTime(0.16, now + 0.06);
+        this.fuseNoise.connect(bp);
+        bp.connect(this.fuseGain);
+        this.fuseGain.connect(this.sfxBus);
+        this.fuseNoise.start(now);
+      }
+      if (this.fuseGain) {
+        this.fuseGain.gain.setTargetAtTime(0.12 + urgency * 0.14, now, 0.05);
+      }
+    }
+
+    stopFuseSound() {
+      if (!this.fuseNoise || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      try {
+        this.fuseGain.gain.setTargetAtTime(0.0001, now, 0.02);
+        const src = this.fuseNoise;
+        setTimeout(() => { try { src.stop(); } catch (_) {} }, 70);
+      } catch (_) {}
+      this.fuseNoise = null;
+      this.fuseGain = null;
+    }
+
+    playCapture(pctGained, isSlow) {
+      if (!this.ctx || !this.sfxEnabled) return;
+      const now = this.ctx.currentTime;
+      const big = pctGained >= 12;
+      const chord = isSlow ? [0, 4, 7, 11, 14] : [0, 4, 7, 12];
+      const base = this.musicRoot + (big ? 0 : 5);
+
+      chord.forEach((semi, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = isSlow ? 'triangle' : 'sine';
+        const f = this.midiToFreq(base + semi);
+        osc.frequency.setValueAtTime(f, now + idx * 0.028);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.01, now + 0.42);
+        g.gain.setValueAtTime(0.001, now + idx * 0.028);
+        g.gain.linearRampToValueAtTime(big ? 0.16 : 0.11, now + idx * 0.028 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.028 + (big ? 0.65 : 0.36));
+        osc.connect(g);
+        g.connect(this.sfxBus);
+        g.connect(this.delay);
+        osc.start(now + idx * 0.028);
+        osc.stop(now + idx * 0.028 + 0.7);
+      });
+
+      // Sub-punch + shimmer sweep for huge captures
+      if (big && this.noiseBuffer) {
+        const sub = this.ctx.createOscillator();
+        const sg = this.ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(110, now);
+        sub.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+        sg.gain.setValueAtTime(0.28, now);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        sub.connect(sg);
+        sg.connect(this.sfxBus);
+        sub.start(now);
+        sub.stop(now + 0.36);
+      }
+    }
+
+    playDeath() {
+      if (!this.ctx || !this.sfxEnabled) return;
+      this.stopDrawHum();
+      this.stopFuseSound();
+      const now = this.ctx.currentTime;
+
+      // Pitch-dropping laser crash
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(46, now + 0.55);
+      g.gain.setValueAtTime(0.24, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(now);
+      osc.stop(now + 0.6);
+
+      // Shatter noise burst
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(1900, now);
+        filt.frequency.exponentialRampToValueAtTime(220, now + 0.45);
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.28, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        src.connect(filt);
+        filt.connect(ng);
+        ng.connect(this.sfxBus);
+        src.start(now);
+        src.stop(now + 0.5);
+      }
+    }
+
+    playSparkSpawn() {
+      if (!this.ctx || !this.sfxEnabled) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.22);
+      g.gain.setValueAtTime(0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    playLevelClear(isSplit) {
+      if (!this.ctx || !this.sfxEnabled) return;
+      this.stopDrawHum();
+      this.stopFuseSound();
+      const now = this.ctx.currentTime;
+      const notes = isSplit ? [0, 4, 7, 12, 16, 19, 24] : [0, 4, 7, 12, 16];
+      notes.forEach((semi, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        const t = now + i * 0.085;
+        osc.frequency.setValueAtTime(this.midiToFreq(this.musicRoot + semi), t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.18, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+        osc.connect(g);
+        g.connect(this.sfxBus);
+        g.connect(this.delay);
+        osc.start(t);
+        osc.stop(t + 0.58);
+      });
+    }
+
+    playUiClick() {
+      if (!this.ctx || !this.sfxEnabled) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(760, now);
+      osc.frequency.exponentialRampToValueAtTime(1120, now + 0.055);
+      g.gain.setValueAtTime(0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(now);
+      osc.stop(now + 0.065);
+    }
+
+    playExtraLife() {
+      if (!this.ctx || !this.sfxEnabled) return;
+      const now = this.ctx.currentTime;
+      [64, 67, 71, 76].forEach((m, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        const t = now + i * 0.07;
+        osc.frequency.setValueAtTime(this.midiToFreq(m), t);
+        g.gain.setValueAtTime(0.14, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        osc.connect(g);
+        g.connect(this.sfxBus);
+        osc.start(t);
+        osc.stop(t + 0.32);
+      });
+    }
+  }
+
+  const audio = new SoundEngine();
+
+  /* =========================================================================
+   *  CANVAS & DOM REFERENCES
+   * ========================================================================= */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const stageWrap = document.getElementById('stage-wrap');
+
+  // Offscreen cache for static claimed zones + interior seams
+  const territoryCanvas = document.createElement('canvas');
+  const territoryCtx = territoryCanvas.getContext('2d');
+
+  // HUD DOM
+  const elDiffBadge = document.getElementById('diffBadge');
+  const elLevelBadge = document.getElementById('levelBadge');
+  const elPctValue = document.getElementById('pctValue');
+  const elTargetValue = document.getElementById('targetValue');
+  const elProgressFill = document.getElementById('progressFill');
+  const elTargetMarker = document.getElementById('targetMarker');
+  const elScoreValue = document.getElementById('scoreValue');
+  const elHighScoreValue = document.getElementById('highScoreValue');
+  const elMultValue = document.getElementById('multValue');
+  const elLivesRow = document.getElementById('livesRow');
+  const elModeHint = document.getElementById('modeHint');
+  const elToast = document.getElementById('toast');
+
+  const musicBtn = document.getElementById('musicBtn');
+  const sfxBtn = document.getElementById('sfxBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const quitBtn = document.getElementById('quitBtn');
+
+  const titleOverlay = document.getElementById('titleOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const levelOverlay = document.getElementById('levelOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+
+  /* =========================================================================
+   *  PREALLOCATED FLOOD-FILL BUFFERS (ZERO GC PAUSES)
+   * ========================================================================= */
+  const grid = new Uint8Array(GRID_SIZE);
+  const compMap = new Int32Array(GRID_SIZE);
+  const bfsQueue = new Int32Array(GRID_SIZE);
+
+  /* =========================================================================
+   *  GAME STATE
+   * ========================================================================= */
+  const STORAGE_KEY = 'zoner_highscore_v1';
+
+  const game = {
+    mode: 'TITLE', // TITLE | PLAYING | PAUSED | LEVEL_CLEAR | GAME_OVER
+    diffKey: 'starter',
+    diff: DIFFICULTIES.starter,
+    level: 1,
+    score: 0,
+    highScore: parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0,
+    nextExtraLife: 30000,
+    lives: 5,
+    splitMultiplier: 1,
+    claimedPercent: 0,
+    targetPercent: 70,
+    theme: THEMES[0],
+
+    // Viewport geometry
+    viewW: 1000,
+    viewH: 700,
+    dpr: 1,
+    playX: 0,
+    playY: 0,
+    playW: 800,
+    playH: 550,
+    cellPx: 5,
+
+    // Player state
+    player: {
+      gx: Math.floor(GRID_W / 2),
+      gy: GRID_H - 1,
+      prevGx: Math.floor(GRID_W / 2),
+      prevGy: GRID_H - 1,
+      moveAcc: 0,
+      moving: false,
+      drawing: false,
+      drawSlow: false,
+      lastDir: -1,
+      startGx: Math.floor(GRID_W / 2),
+      startGy: GRID_H - 1,
+      trail: [],
+      invuln: 0,
+      stallTimer: 0
+    },
+
+    // Fuse state
+    fuse: {
+      active: false,
+      index: 0,
+      sparkTimer: 0
+    },
+
+    // Entities
+    qixes: [],
+    sparx: [],
+    sparkSpawnTimer: 0,
+    particles: [],
+    popups: [],
+    claimFlashes: [],
+    stars: [],
+
+    // Juice
+    shakeTime: 0,
+    shakeMag: 0,
+    hitStop: 0,
+    time: 0,
+    toastTimer: 0
+  };
+
+  // Input state
+  const keysDown = new Set();
+  const dirStack = []; // ordered list of held directions (0..3), newest first
+
+  function keyToDir(code) {
+    if (code === 'ArrowRight' || code === 'KeyD') return 0;
+    if (code === 'ArrowDown' || code === 'KeyS') return 1;
+    if (code === 'ArrowLeft' || code === 'KeyA') return 2;
+    if (code === 'ArrowUp' || code === 'KeyW') return 3;
+    return -1;
+  }
+
+  function isFastHeld() {
+    return keysDown.has('Space') || keysDown.has('KeyZ') || keysDown.has('KeyJ');
+  }
+
+  function isSlowHeld() {
+    return keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') || keysDown.has('KeyX') || keysDown.has('KeyK');
+  }
+
+  /* =========================================================================
+   *  UTILITY & LAYOUT
+   * ========================================================================= */
+  function idx(x, y) {
+    return y * GRID_W + x;
+  }
+
+  function inBounds(x, y) {
+    return x >= 0 && x < GRID_W && y >= 0 && y < GRID_H;
+  }
+
+  function showToast(text, duration = 2.4) {
+    elToast.textContent = text;
+    elToast.classList.add('show');
+    game.toastTimer = duration;
+  }
+
+  function initStars() {
+    game.stars = [];
+    for (let i = 0; i < 90; i++) {
+      game.stars.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.6 + Math.random() * 1.5,
+        a: 0.15 + Math.random() * 0.45,
+        twinkle: 0.6 + Math.random() * 2.2,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  function resize() {
+    const rect = stageWrap.getBoundingClientRect();
+    game.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    game.viewW = Math.max(320, rect.width);
+    game.viewH = Math.max(240, rect.height);
+
+    canvas.width = Math.floor(game.viewW * game.dpr);
+    canvas.height = Math.floor(game.viewH * game.dpr);
+    ctx.setTransform(game.dpr, 0, 0, game.dpr, 0, 0);
+
+    const padX = 28;
+    const padY = 22;
+    const availW = Math.max(200, game.viewW - padX * 2);
+    const availH = Math.max(160, game.viewH - padY * 2);
+    game.cellPx = Math.min(availW / GRID_W, availH / GRID_H);
+    game.playW = game.cellPx * GRID_W;
+    game.playH = game.cellPx * GRID_H;
+    game.playX = Math.floor((game.viewW - game.playW) * 0.5);
+    game.playY = Math.floor((game.viewH - game.playH) * 0.5);
+
+    territoryCanvas.width = Math.max(1, Math.ceil(game.playW * game.dpr));
+    territoryCanvas.height = Math.max(1, Math.ceil(game.playH * game.dpr));
+    territoryCtx.setTransform(game.dpr, 0, 0, game.dpr, 0, 0);
+    rebuildTerritoryCache();
+  }
+
+  /* =========================================================================
+   *  TERRITORY OFFSCREEN RENDERING (CRISP NEON CIRCUIT MOSAIC)
+   * ========================================================================= */
+  function rebuildTerritoryCache() {
+    const c = territoryCtx;
+    const w = game.playW;
+    const h = game.playH;
+    const s = game.cellPx;
+    const theme = game.theme;
+
+    c.clearRect(0, 0, w, h);
+
+    // Draw filled claimed cells in horizontal runs for blazing speed
+    for (let y = 0; y < GRID_H; y++) {
+      let x = 0;
+      while (x < GRID_W) {
+        const v = grid[idx(x, y)];
+        if (v === CLAIMED_FAST || v === CLAIMED_SLOW) {
+          let x2 = x + 1;
+          while (x2 < GRID_W && grid[idx(x2, y)] === v) x2++;
+          c.fillStyle = v === CLAIMED_SLOW ? theme.slowFill : theme.fastFill;
+          c.fillRect(x * s, y * s, (x2 - x) * s + 0.5, s + 0.5);
+          x = x2;
+        } else {
+          x++;
+        }
+      }
+    }
+
+    // Subtle futuristic blueprint circuit lines inside claimed territory
+    c.save();
+    c.globalCompositeOperation = 'source-atop';
+    const step = s * 6;
+    c.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    c.lineWidth = 1;
+    c.beginPath();
+    for (let gx = 0; gx <= w; gx += step) {
+      c.moveTo(gx, 0);
+      c.lineTo(gx, h);
+    }
+    for (let gy = 0; gy <= h; gy += step) {
+      c.moveTo(0, gy);
+      c.lineTo(w, gy);
+    }
+    c.stroke();
+
+    // Diagonal cyber sheen over claimed zones
+    const grad = c.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.09)');
+    grad.addColorStop(0.5, 'rgba(56, 232, 255, 0.02)');
+    grad.addColorStop(1, 'rgba(255, 60, 172, 0.09)');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, w, h);
+    c.restore();
+
+    // Draw interior OLD_WALL partition seams (glass mosaic borders)
+    c.fillStyle = 'rgba(130, 225, 255, 0.36)';
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        if (grid[idx(x, y)] === OLD_WALL) {
+          c.fillRect(x * s, y * s, s + 0.4, s + 0.4);
+        }
+      }
+    }
+  }
+
+  /* =========================================================================
+   *  ENTITY FACTORIES
+   * ========================================================================= */
+  function createQix(offsetX = 0, offsetY = 0, hueShift = 0) {
+    const cx = GRID_W * 0.5 + offsetX;
+    const cy = GRID_H * 0.45 + offsetY;
+    const speed = game.diff.qixSpeed + (game.level - 1) * game.diff.qixSpeedPerLevel;
+    const a1 = Math.random() * Math.PI * 2;
+    const a2 = a1 + 0.9 + Math.random() * 1.6;
+    const halfLen = 10;
+
+    return {
+      ax: cx - Math.cos(a1) * halfLen,
+      ay: cy - Math.sin(a1) * halfLen,
+      bx: cx + Math.cos(a1) * halfLen,
+      by: cy + Math.sin(a1) * halfLen,
+      vax: Math.cos(a1) * speed,
+      vay: Math.sin(a1) * speed,
+      vbx: Math.cos(a2) * speed,
+      vby: Math.sin(a2) * speed,
+      baseSpeed: speed,
+      surgeTimer: 1.5 + Math.random() * 2.5,
+      surgeMult: 1.0,
+      huePhase: hueShift + Math.random() * 60,
+      history: [],
+      historyTimer: 0
+    };
+  }
+
+  function createSpark(clockwise, gx, gy, superMode = false) {
+    return {
+      gx,
+      gy,
+      prevGx: gx,
+      prevGy: gy,
+      dir: clockwise ? 0 : 2, // Right for CW on top wall, Left for CCW
+      clockwise,
+      moveAcc: 0,
+      superMode,
+      onTrail: false,
+      trailIndex: 0,
+      pulse: Math.random() * Math.PI * 2
+    };
+  }
+
+  /* =========================================================================
+   *  LEVEL SETUP & RESET
+   * ========================================================================= */
+  function setupLevel(levelNum) {
+    game.level = levelNum;
+    game.theme = THEMES[(levelNum - 1) % THEMES.length];
+    game.targetPercent = game.diff.targetPct(levelNum);
+    game.claimedPercent = 0;
+    audio.musicRoot = game.theme.musicRoot;
+    audio.intensity = 0;
+
+    // Reset grid
+    grid.fill(EMPTY);
+    for (let x = 0; x < GRID_W; x++) {
+      grid[idx(x, 0)] = PERIMETER;
+      grid[idx(x, GRID_H - 1)] = PERIMETER;
+    }
+    for (let y = 0; y < GRID_H; y++) {
+      grid[idx(0, y)] = PERIMETER;
+      grid[idx(GRID_W - 1, y)] = PERIMETER;
+    }
+
+    // Reset player at bottom center
+    const px = Math.floor(GRID_W / 2);
+    const py = GRID_H - 1;
+    Object.assign(game.player, {
+      gx: px, gy: py,
+      prevGx: px, prevGy: py,
+      moveAcc: 0,
+      moving: false,
+      drawing: false,
+      drawSlow: false,
+      lastDir: -1,
+      startGx: px, startGy: py,
+      trail: [],
+      invuln: 1.6,
+      stallTimer: 0
+    });
+
+    game.fuse.active = false;
+    game.fuse.index = 0;
+
+    // Spawn Qix (1 or Twin Qix on higher levels)
+    game.qixes = [];
+    const twin = levelNum >= game.diff.twinQixLevel;
+    if (twin) {
+      game.qixes.push(createQix(-26, -6, 0));
+      game.qixes.push(createQix(26, 8, 120));
+    } else {
+      game.qixes.push(createQix(0, 0, 0));
+    }
+
+    // Spawn initial Sparx pair at top center going opposite directions
+    game.sparx = [];
+    const topMid = Math.floor(GRID_W / 2);
+    const isSuper = levelNum >= game.diff.superSparxLevel && game.diff.id === 'overdrive';
+    game.sparx.push(createSpark(true, topMid + 1, 0, isSuper));
+    game.sparx.push(createSpark(false, topMid - 1, 0, false));
+    game.sparkSpawnTimer = game.diff.sparkInterval;
+
+    game.particles = [];
+    game.popups = [];
+    game.claimFlashes = [];
+
+    rebuildTerritoryCache();
+    updateHud();
+
+    const twinMsg = twin ? ' • TWIN QIX!' : '';
+    showToast(`ZONE ${levelNum} — CLAIM ${game.targetPercent}%${twinMsg}`, 2.6);
+  }
+
+  function startNewGame(diffKey) {
+    audio.init();
+    audio.playUiClick();
+
+    game.diffKey = diffKey || game.diffKey;
+    game.diff = DIFFICULTIES[game.diffKey];
+    game.score = 0;
+    game.lives = game.diff.lives;
+    game.nextExtraLife = game.diff.extraLifeStep;
+    game.splitMultiplier = 1;
+    game.mode = 'PLAYING';
+
+    titleOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    levelOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+
+    setupLevel(1);
+    updateHud();
+  }
+
+  /* =========================================================================
+   *  HUD & SCORE HELPERS
+   * ========================================================================= */
+  function addScore(pts, gx, gy, labelOverride) {
+    const finalPts = Math.round(pts * game.diff.scoreMult * game.splitMultiplier);
+    game.score += finalPts;
+    if (game.score > game.highScore) {
+      game.highScore = game.score;
+      try { localStorage.setItem(STORAGE_KEY, String(game.highScore)); } catch (_) {}
+    }
+    if (game.score >= game.nextExtraLife) {
+      game.lives = Math.min(game.lives + 1, 8);
+      game.nextExtraLife += game.diff.extraLifeStep;
+      audio.playExtraLife();
+      showToast('EXTRA LIFE AWARDED!', 2.2);
+    }
+    if (gx !== undefined && gy !== undefined) {
+      game.popups.push({
+        x: gx,
+        y: gy,
+        text: labelOverride || `+${finalPts.toLocaleString()}`,
+        color: game.player.drawSlow ? '#ffbe3b' : '#38e8ff',
+        life: 1.35,
+        maxLife: 1.35
+      });
+    }
+    updateHud();
+    return finalPts;
+  }
+
+  function updateHud() {
+    elDiffBadge.textContent = game.diff.label;
+    elDiffBadge.className = `badge ${game.diff.badgeClass}`;
+    elLevelBadge.textContent = `LV ${game.level}`;
+    elPctValue.textContent = `${game.claimedPercent.toFixed(1)}%`;
+    elTargetValue.textContent = `${game.targetPercent}%`;
+    elTargetMarker.style.left = `${game.targetPercent}%`;
+    elProgressFill.style.width = `${Math.min(100, game.claimedPercent)}%`;
+    elProgressFill.classList.toggle('cleared', game.claimedPercent >= game.targetPercent);
+
+    elScoreValue.textContent = game.score.toLocaleString();
+    elHighScoreValue.textContent = game.highScore.toLocaleString();
+    const totalMult = game.diff.scoreMult * game.splitMultiplier;
+    elMultValue.textContent = `${Number.isInteger(totalMult) ? totalMult : totalMult.toFixed(2)}×`;
+    elModeHint.textContent = game.diff.hint;
+
+    elLivesRow.innerHTML = '';
+    for (let i = 0; i < game.lives; i++) {
+      const gem = document.createElement('div');
+      gem.className = 'life-gem';
+      elLivesRow.appendChild(gem);
+    }
+  }
+
+  /* =========================================================================
+   *  PARTICLES & SCREEN SHAKE
+   * ========================================================================= */
+  function spawnBurst(gx, gy, count, color, speed = 28) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = speed * (0.25 + Math.random() * 0.95);
+      game.particles.push({
+        x: gx,
+        y: gy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color,
+        size: 1.6 + Math.random() * 2.6,
+        life: 0.35 + Math.random() * 0.45,
+        maxLife: 0.8
+      });
+    }
+  }
+
+  function triggerShake(mag, duration = 0.22) {
+    game.shakeMag = Math.max(game.shakeMag, mag);
+    game.shakeTime = Math.max(game.shakeTime, duration);
+  }
+
+  /* =========================================================================
+   *  NEAREST CELL HELPERS
+   * ========================================================================= */
+  function findNearestCellOfType(startX, startY, targetType, maxRadius = 24) {
+    const sx = Math.max(0, Math.min(GRID_W - 1, Math.round(startX)));
+    const sy = Math.max(0, Math.min(GRID_H - 1, Math.round(startY)));
+    if (grid[idx(sx, sy)] === targetType) return { x: sx, y: sy };
+
+    for (let r = 1; r <= maxRadius; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+          const nx = sx + dx;
+          const ny = sy + dy;
+          if (inBounds(nx, ny) && grid[idx(nx, ny)] === targetType) {
+            return { x: nx, y: ny };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /* =========================================================================
+   *  TERRITORY CAPTURE ENGINE (BULLETPROOF 4-CONNECTED FLOOD FILL)
+   * ========================================================================= */
+  function completeClaim() {
+    const p = game.player;
+    const isSlow = p.drawSlow;
+    const fillVal = isSlow ? CLAIMED_SLOW : CLAIMED_FAST;
+
+    // 1. Convert all TRAIL cells to PERIMETER
+    const trailSnapshot = p.trail.slice();
+    for (let i = 0; i < trailSnapshot.length; i++) {
+      const pt = trailSnapshot[i];
+      grid[idx(pt.x, pt.y)] = PERIMETER;
+    }
+
+    p.trail = [];
+    p.drawing = false;
+    p.stallTimer = 0;
+    game.fuse.active = false;
+    game.fuse.index = 0;
+    audio.stopDrawHum();
+    audio.stopFuseSound();
+
+    // 2. Flood-fill label all 4-connected EMPTY components
+    compMap.fill(0);
+    const comps = []; // index 0 unused; component IDs start at 1
+    let compCount = 0;
+
+    for (let i = 0; i < GRID_SIZE; i++) {
+      if (grid[i] !== EMPTY || compMap[i] !== 0) continue;
+      compCount++;
+      let head = 0, tail = 0;
+      bfsQueue[tail++] = i;
+      compMap[i] = compCount;
+
+      let size = 0;
+      let sumX = 0, sumY = 0;
+      let minX = GRID_W, maxX = 0, minY = GRID_H, maxY = 0;
+
+      while (head < tail) {
+        const cur = bfsQueue[head++];
+        const cx = cur % GRID_W;
+        const cy = (cur / GRID_W) | 0;
+        size++;
+        sumX += cx;
+        sumY += cy;
+        if (cx < minX) minX = cx;
+        if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+
+        // 4 neighbors
+        if (cx + 1 < GRID_W) {
+          const n = cur + 1;
+          if (grid[n] === EMPTY && compMap[n] === 0) { compMap[n] = compCount; bfsQueue[tail++] = n; }
+        }
+        if (cx - 1 >= 0) {
+          const n = cur - 1;
+          if (grid[n] === EMPTY && compMap[n] === 0) { compMap[n] = compCount; bfsQueue[tail++] = n; }
+        }
+        if (cy + 1 < GRID_H) {
+          const n = cur + GRID_W;
+          if (grid[n] === EMPTY && compMap[n] === 0) { compMap[n] = compCount; bfsQueue[tail++] = n; }
+        }
+        if (cy - 1 >= 0) {
+          const n = cur - GRID_W;
+          if (grid[n] === EMPTY && compMap[n] === 0) { compMap[n] = compCount; bfsQueue[tail++] = n; }
+        }
+      }
+
+      comps[compCount] = {
+        id: compCount,
+        size,
+        cx: sumX / size,
+        cy: sumY / size,
+        minX, maxX, minY, maxY,
+        hasQix: false
+      };
+    }
+
+    // 3. Identify which component(s) hold each Qix
+    const qixCompSet = new Set();
+    for (const q of game.qixes) {
+      const qx = (q.ax + q.bx) * 0.5;
+      const qy = (q.ay + q.by) * 0.5;
+      const cell = findNearestCellOfType(qx, qy, EMPTY, 30);
+      if (cell) {
+        const cid = compMap[idx(cell.x, cell.y)];
+        if (cid > 0 && comps[cid]) {
+          comps[cid].hasQix = true;
+          qixCompSet.add(cid);
+        }
+      }
+    }
+
+    // Safety fallback: if somehow no Qix matched a component, keep the largest component open
+    if (qixCompSet.size === 0 && compCount > 0) {
+      let bestId = 1;
+      for (let c = 2; c <= compCount; c++) {
+        if (comps[c].size > comps[bestId].size) bestId = c;
+      }
+      comps[bestId].hasQix = true;
+    }
+
+    // 4. Fill all Qix-free EMPTY components!
+    let capturedCells = 0;
+    let popupX = p.gx, popupY = p.gy;
+    let biggestCaptured = 0;
+
+    for (let i = 0; i < GRID_SIZE; i++) {
+      const cid = compMap[i];
+      if (cid > 0 && !comps[cid].hasQix) {
+        grid[i] = fillVal;
+        capturedCells++;
+      }
+    }
+
+    for (let c = 1; c <= compCount; c++) {
+      if (!comps[c].hasQix) {
+        game.claimFlashes.push({
+          minX: comps[c].minX,
+          minY: comps[c].minY,
+          maxX: comps[c].maxX,
+          maxY: comps[c].maxY,
+          color: isSlow ? game.theme.slowEdge : game.theme.fastEdge,
+          life: 0.48,
+          maxLife: 0.48
+        });
+        if (comps[c].size > biggestCaptured) {
+          biggestCaptured = comps[c].size;
+          popupX = comps[c].cx;
+          popupY = comps[c].cy;
+        }
+      }
+    }
+
+    // 5. Demote buried PERIMETER cells (no 8-connected EMPTY neighbor) to OLD_WALL
+    let remainingEmpty = 0;
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        const id = idx(x, y);
+        const v = grid[id];
+        if (v === EMPTY) {
+          remainingEmpty++;
+        } else if (v === PERIMETER) {
+          let touchesEmpty = false;
+          for (let dy = -1; dy <= 1 && !touchesEmpty; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= GRID_H) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = x + dx;
+              if (nx < 0 || nx >= GRID_W) continue;
+              if (grid[idx(nx, ny)] === EMPTY) {
+                touchesEmpty = true;
+                break;
+              }
+            }
+          }
+          if (!touchesEmpty) {
+            grid[id] = OLD_WALL;
+          }
+        }
+      }
+    }
+
+    // 6. Keep player & Sparx cleanly anchored to active PERIMETER
+    if (grid[idx(p.gx, p.gy)] !== PERIMETER) {
+      const snapped = findNearestCellOfType(p.gx, p.gy, PERIMETER, 20);
+      if (snapped) {
+        p.gx = p.prevGx = snapped.x;
+        p.gy = p.prevGy = snapped.y;
+      }
+    }
+
+    for (const sp of game.sparx) {
+      sp.onTrail = false;
+      if (grid[idx(sp.gx, sp.gy)] !== PERIMETER) {
+        const snapped = findNearestCellOfType(sp.gx, sp.gy, PERIMETER, 40);
+        if (snapped) {
+          spawnBurst(sp.gx, sp.gy, 8, '#ffbe3b', 18);
+          sp.gx = sp.prevGx = snapped.x;
+          sp.gy = sp.prevGy = snapped.y;
+          spawnBurst(sp.gx, sp.gy, 8, '#ffbe3b', 18);
+        }
+      }
+    }
+
+    // 7. Recompute claimed % & award score
+    const prevPct = game.claimedPercent;
+    const claimedTotal = Math.max(0, TOTAL_INTERIOR - remainingEmpty);
+    game.claimedPercent = Math.min(100, (claimedTotal / TOTAL_INTERIOR) * 100);
+    const pctGained = Math.max(0, game.claimedPercent - prevPct);
+    audio.intensity = Math.min(1, game.claimedPercent / game.targetPercent);
+
+    // Burst sparks along sealed trail
+    const burstStep = Math.max(1, Math.floor(trailSnapshot.length / 18));
+    const burstCol = isSlow ? '#ffbe3b' : '#38e8ff';
+    for (let i = 0; i < trailSnapshot.length; i += burstStep) {
+      spawnBurst(trailSnapshot[i].x, trailSnapshot[i].y, 3, burstCol, 20);
+    }
+
+    if (pctGained > 0.05) {
+      const basePts = Math.max(50, Math.round(pctGained * (isSlow ? 200 : 100)));
+      const label = `+${pctGained.toFixed(1)}%${isSlow ? ' 2× GOLD!' : ''}`;
+      addScore(basePts, popupX, popupY, label);
+      audio.playCapture(pctGained, isSlow);
+      if (pctGained >= 12) {
+        triggerShake(7, 0.26);
+        game.hitStop = 0.045;
+      } else {
+        triggerShake(3, 0.12);
+      }
+    } else {
+      audio.playUiClick();
+    }
+
+    rebuildTerritoryCache();
+    updateHud();
+
+    // 8. Check QUANTUM SPLIT (Twin Qix separated into distinct pockets!)
+    if (game.qixes.length >= 2 && qixCompSet.size >= 2) {
+      game.splitMultiplier += 1;
+      const splitBonus = 5000 * game.level;
+      addScore(splitBonus, GRID_W * 0.5, GRID_H * 0.45, `QUANTUM SPLIT! ${game.splitMultiplier}×`);
+      triggerStageClear(true);
+      return;
+    }
+
+    // 9. Check Stage Target Clear
+    if (game.claimedPercent >= game.targetPercent) {
+      triggerStageClear(false);
+    }
+  }
+
+  function triggerStageClear(isSplit) {
+    game.mode = 'LEVEL_CLEAR';
+    audio.playLevelClear(isSplit);
+    triggerShake(6, 0.3);
+
+    const overPct = Math.max(0, Math.floor(game.claimedPercent - game.targetPercent));
+    const overBonus = overPct * 1000 * game.level + (isSplit ? 2500 * game.level : 0);
+    const awarded = overBonus > 0 ? addScore(overBonus) : 0;
+
+    document.getElementById('clearSubtitle').textContent = isSplit
+      ? `QUANTUM SPLIT ACHIEVED • PERMANENT ${game.splitMultiplier}× MULTIPLIER!`
+      : 'SECTOR SECURED';
+    document.getElementById('clearTitle').textContent = `ZONE ${game.level} CLEARED!`;
+    document.getElementById('clearPct').textContent = `${game.claimedPercent.toFixed(1)}%`;
+    document.getElementById('clearBonus').textContent = `+${awarded.toLocaleString()}`;
+    document.getElementById('clearScore').textContent = game.score.toLocaleString();
+    keysDown.clear();
+    dirStack.length = 0;
+    levelOverlay.classList.remove('hidden');
+  }
+
+  /* =========================================================================
+   *  PLAYER DEATH & RESPAWN
+   * ========================================================================= */
+  function killPlayer(reason) {
+    const p = game.player;
+    if (p.invuln > 0 || game.mode !== 'PLAYING') return;
+
+    audio.playDeath();
+    triggerShake(11, 0.36);
+    game.hitStop = 0.08;
+
+    // Explode player & disintegrate active trail
+    spawnBurst(p.gx, p.gy, 34, '#ff3b6b', 42);
+    spawnBurst(p.gx, p.gy, 18, '#ffffff', 28);
+
+    if (p.drawing) {
+      for (let i = 0; i < p.trail.length; i++) {
+        const pt = p.trail[i];
+        if (grid[idx(pt.x, pt.y)] === TRAIL) {
+          grid[idx(pt.x, pt.y)] = EMPTY;
+        }
+        if (i % 3 === 0) spawnBurst(pt.x, pt.y, 2, '#ff3cac', 16);
+      }
+      p.trail = [];
+      p.drawing = false;
+    }
+
+    game.fuse.active = false;
+    game.fuse.index = 0;
+    p.stallTimer = 0;
+
+    // Reset Super Sparx that were on the trail back onto perimeter
+    for (const sp of game.sparx) {
+      if (sp.onTrail) {
+        sp.onTrail = false;
+        const snapped = findNearestCellOfType(sp.gx, sp.gy, PERIMETER, 40);
+        if (snapped) { sp.gx = sp.prevGx = snapped.x; sp.gy = sp.prevGy = snapped.y; }
+      }
+    }
+
+    game.lives -= 1;
+    updateHud();
+
+    if (game.lives <= 0) {
+      game.mode = 'GAME_OVER';
+      keysDown.clear();
+      dirStack.length = 0;
+      document.getElementById('finalScore').textContent = game.score.toLocaleString();
+      document.getElementById('finalLevel').textContent = String(game.level);
+      document.getElementById('finalBest').textContent = game.highScore.toLocaleString();
+      gameOverOverlay.classList.remove('hidden');
+      return;
+    }
+
+    // Respawn safely at trail start point (or nearest perimeter)
+    let rx = p.startGx, ry = p.startGy;
+    if (!inBounds(rx, ry) || grid[idx(rx, ry)] !== PERIMETER) {
+      const snapped = findNearestCellOfType(p.gx, p.gy, PERIMETER, 40);
+      if (snapped) { rx = snapped.x; ry = snapped.y; }
+    }
+    p.gx = p.prevGx = rx;
+    p.gy = p.prevGy = ry;
+    p.moveAcc = 0;
+    p.lastDir = -1;
+    p.invuln = 2.4;
+
+    showToast(reason || 'SIGNAL DISRUPTED — SHIELD RECHARGING', 1.9);
+  }
+
+  /* =========================================================================
+   *  UPDATE LOOP — PLAYER, QIX, SPARX, FUSE, PARTICLES
+   * ========================================================================= */
+  function updatePlayer(dt) {
+    const p = game.player;
+    if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+
+    const fastHeld = isFastHeld();
+    const slowHeld = isSlowHeld();
+
+    // Determine movement speed (cells/sec)
+    let speed = 38; // perimeter cruise
+    if (p.drawing) {
+      // Allow switching speed? Classic Qix locks Slow bonus only if slow throughout
+      if (!slowHeld && fastHeld) p.drawSlow = false;
+      speed = p.drawSlow ? 20 : 35;
+    }
+
+    const wantMove = dirStack.length > 0;
+    if (!wantMove) {
+      p.moving = false;
+      p.moveAcc = 0;
+      p.prevGx = p.gx;
+      p.prevGy = p.gy;
+    } else {
+      p.moveAcc += speed * dt;
+      let stepped = false;
+
+      while (p.moveAcc >= 1.0) {
+        let chosenDir = -1;
+
+        if (!p.drawing) {
+          // On PERIMETER: check preferred direction in stack
+          for (let i = 0; i < dirStack.length; i++) {
+            const d = dirStack[i];
+            const nx = p.gx + DX[d];
+            const ny = p.gy + DY[d];
+            if (!inBounds(nx, ny)) continue;
+            const cell = grid[idx(nx, ny)];
+
+            if (cell === PERIMETER) {
+              chosenDir = d;
+              break;
+            }
+            if (cell === EMPTY) {
+              const canEnter = fastHeld || slowHeld || game.diff.pushToDraw;
+              if (canEnter) {
+                // Start DRAWING! Spawn shield ends once you leave the safe border.
+                p.drawing = true;
+                p.invuln = 0;
+                p.drawSlow = slowHeld && !fastHeld;
+                p.startGx = p.gx;
+                p.startGy = p.gy;
+                p.trail = [{ x: p.gx, y: p.gy }];
+                p.stallTimer = 0;
+                game.fuse.active = false;
+                game.fuse.index = 0;
+                chosenDir = d;
+                break;
+              }
+            }
+          }
+        } else {
+          // Actively DRAWING inside EMPTY arena
+          const reverseDir = p.lastDir >= 0 ? (p.lastDir + 2) % 4 : -1;
+          for (let i = 0; i < dirStack.length; i++) {
+            const d = dirStack[i];
+            if (d === reverseDir) continue; // Cannot U-turn straight back onto own trail
+            const nx = p.gx + DX[d];
+            const ny = p.gy + DY[d];
+            if (!inBounds(nx, ny)) continue;
+            const cell = grid[idx(nx, ny)];
+            if (cell === EMPTY || cell === PERIMETER) {
+              chosenDir = d;
+              break;
+            }
+          }
+        }
+
+        if (chosenDir === -1) {
+          p.moving = false;
+          p.moveAcc = 0;
+          p.prevGx = p.gx;
+          p.prevGy = p.gy;
+          break;
+        }
+
+        // Advance 1 grid cell
+        p.prevGx = p.gx;
+        p.prevGy = p.gy;
+        p.gx += DX[chosenDir];
+        p.gy += DY[chosenDir];
+        p.lastDir = chosenDir;
+        p.moving = true;
+        p.moveAcc -= 1.0;
+        stepped = true;
+
+        if (p.drawing) {
+          // Verify player did not step directly into any moving Qix bar
+          if (pointHitsAnyQix(p.gx, p.gy)) {
+            killPlayer('QIX INTERCEPTED YOU!');
+            p.moveAcc = 0;
+            break;
+          }
+          const landed = grid[idx(p.gx, p.gy)];
+          if (landed === PERIMETER) {
+            completeClaim();
+            p.moveAcc = 0;
+            p.prevGx = p.gx;
+            p.prevGy = p.gy;
+            break;
+          } else {
+            grid[idx(p.gx, p.gy)] = TRAIL;
+            p.trail.push({ x: p.gx, y: p.gy });
+            p.stallTimer = 0;
+            if (game.diff.fuseResetOnMove === 'reset') {
+              game.fuse.active = false;
+              game.fuse.index = 0;
+            } else if (game.diff.fuseResetOnMove === 'cool' && game.fuse.active) {
+              game.fuse.index = Math.max(0, game.fuse.index - 0.35);
+            }
+          }
+        }
+      }
+
+      if (!stepped && p.drawing) {
+        p.stallTimer += dt;
+      }
+    }
+
+    // Update drawing hum & Fuse
+    audio.updateDrawHum(p.drawing, p.drawSlow, p.trail.length);
+
+    if (p.drawing) {
+      if (!p.moving) p.stallTimer += dt;
+      const stalled = p.stallTimer >= game.diff.fuseGrace;
+
+      if (stalled && p.trail.length > 1) {
+        if (!game.fuse.active) {
+          game.fuse.active = true;
+          if (game.diff.fuseResetOnMove === 'reset') game.fuse.index = 0;
+        }
+        game.fuse.index += game.diff.fuseSpeed * dt;
+        const progress = Math.min(1, game.fuse.index / Math.max(1, p.trail.length - 1));
+        audio.updateFuseSound(true, progress);
+
+        // Emit Fuse sparks
+        game.fuse.sparkTimer += dt;
+        if (game.fuse.sparkTimer > 0.03) {
+          game.fuse.sparkTimer = 0;
+          const fi = Math.min(p.trail.length - 1, Math.floor(game.fuse.index));
+          const fpt = p.trail[fi];
+          if (fpt) spawnBurst(fpt.x, fpt.y, 2, '#ffaa22', 18);
+        }
+
+        if (game.fuse.index >= p.trail.length - 1) {
+          killPlayer('CONSUMED BY THE FUSE!');
+        }
+      } else {
+        audio.stopFuseSound();
+      }
+    } else {
+      audio.stopFuseSound();
+    }
+  }
+
+  function isQixPassable(x, y) {
+    if (!inBounds(x, y)) return false;
+    const cell = grid[idx(x, y)];
+    return cell === EMPTY || cell === TRAIL;
+  }
+
+  function distPointToSegment(px, py, ax, ay, bx, by) {
+    const abx = bx - ax;
+    const aby = by - ay;
+    const lenSq = abx * abx + aby * aby;
+    if (lenSq < 0.0001) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lenSq));
+    return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
+  }
+
+  function pointHitsAnyQix(px, py) {
+    for (const q of game.qixes) {
+      if (distPointToSegment(px, py, q.ax, q.ay, q.bx, q.by) < 1.45) return true;
+      for (let i = 0; i < q.history.length; i++) {
+        const h = q.history[i];
+        if (distPointToSegment(px, py, h.ax, h.ay, h.bx, h.by) < 1.35) return true;
+      }
+    }
+    return false;
+  }
+
+  function barHitsTrailOrPlayer(ax, ay, bx, by, p) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(10, Math.ceil(dist * 2.5));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const sx = ax + dx * t;
+      const sy = ay + dy * t;
+
+      if (Math.hypot(sx - p.gx, sy - p.gy) < 1.45) {
+        return 'QIX INTERCEPTED YOU!';
+      }
+
+      // Check surrounding integer grid cells within 0.72 radius (prevents diagonal tunneling!)
+      const fx = Math.floor(sx), fy = Math.floor(sy);
+      for (let oy = 0; oy <= 1; oy++) {
+        const gy = fy + oy;
+        if (gy < 0 || gy >= GRID_H) continue;
+        for (let ox = 0; ox <= 1; ox++) {
+          const gx = fx + ox;
+          if (gx < 0 || gx >= GRID_W) continue;
+          if (grid[idx(gx, gy)] === TRAIL && Math.hypot(sx - gx, sy - gy) <= 0.78) {
+            return 'QIX SEVERED YOUR LINE!';
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function stepQixEndpoint(x, y, vx, vy, dt, erratic) {
+    // Organic turbulence
+    const turn = (Math.random() - 0.5) * erratic * 3.8 * dt;
+    const cos = Math.cos(turn), sin = Math.sin(turn);
+    let nvx = vx * cos - vy * sin;
+    let nvy = vx * sin + vy * cos;
+
+    let nx = x + nvx * dt;
+    let ny = y + nvy * dt;
+
+    // Test X axis (Qix passes straight through active TRAIL to sever it!)
+    const tx = Math.round(nx);
+    const cy = Math.round(y);
+    if (!isQixPassable(tx, cy)) {
+      nvx = -nvx * (0.92 + Math.random() * 0.16);
+      nvy += (Math.random() - 0.5) * 12;
+      nx = x;
+    }
+
+    // Test Y axis
+    const cx = Math.round(nx);
+    const ty = Math.round(ny);
+    if (!isQixPassable(cx, ty)) {
+      nvy = -nvy * (0.92 + Math.random() * 0.16);
+      nvx += (Math.random() - 0.5) * 12;
+      ny = y;
+    }
+
+    // Containment safety (keep Qix inside EMPTY or TRAIL, never inside solid claimed area)
+    const fx = Math.round(nx), fy = Math.round(ny);
+    if (!isQixPassable(fx, fy)) {
+      const safe = findNearestCellOfType(x, y, EMPTY, 25);
+      if (safe) { nx = safe.x; ny = safe.y; }
+    }
+
+    return { x: nx, y: ny, vx: nvx, vy: nvy };
+  }
+
+  function updateQixes(dt, attractMode = false) {
+    const erratic = attractMode ? 0.65 : game.diff.qixErratic;
+
+    for (const q of game.qixes) {
+      // Periodic arcade speed surges
+      q.surgeTimer -= dt;
+      if (q.surgeTimer <= 0) {
+        q.surgeTimer = 1.4 + Math.random() * 2.8;
+        q.surgeMult = Math.random() < 0.35 ? 1.38 : 0.92;
+      }
+
+      const targetSpd = q.baseSpeed * q.surgeMult;
+      const stepDt = dt;
+
+      const prevAx = q.ax, prevAy = q.ay, prevBx = q.bx, prevBy = q.by;
+      const resA = stepQixEndpoint(q.ax, q.ay, q.vax, q.vay, stepDt, erratic);
+      const resB = stepQixEndpoint(q.bx, q.by, q.vbx, q.vby, stepDt, erratic);
+
+      q.ax = resA.x; q.ay = resA.y; q.vax = resA.vx; q.vay = resA.vy;
+      q.bx = resB.x; q.by = resB.y; q.vbx = resB.vx; q.vby = resB.vy;
+
+      // Prevent Qix bar from straddling across claimed walls / corners
+      let blockedMid = false;
+      for (let m = 1; m <= 3; m++) {
+        const t = m / 4;
+        const mx = Math.round(q.ax + (q.bx - q.ax) * t);
+        const my = Math.round(q.ay + (q.by - q.ay) * t);
+        if (!inBounds(mx, my) || (grid[idx(mx, my)] !== EMPTY && grid[idx(mx, my)] !== TRAIL)) {
+          blockedMid = true;
+          break;
+        }
+      }
+      if (blockedMid) {
+        q.ax = prevAx; q.ay = prevAy;
+        q.bx = prevBx; q.by = prevBy;
+        q.vax = -q.vax; q.vay = -q.vay;
+        q.vbx = -q.vbx; q.vby = -q.vby;
+        // Gently pull endpoints closer if squeezed in a narrow pocket
+        const mx = (q.ax + q.bx) * 0.5;
+        const my = (q.ay + q.by) * 0.5;
+        q.ax += (mx - q.ax) * 0.12;
+        q.ay += (my - q.ay) * 0.12;
+        q.bx += (mx - q.bx) * 0.12;
+        q.by += (my - q.by) * 0.12;
+      }
+
+      // Soft spring constraint between endpoints A and B (classic Qix ribbon stretch!)
+      const dx = q.bx - q.ax;
+      const dy = q.by - q.ay;
+      const dist = Math.hypot(dx, dy) || 0.001;
+      const minLen = 11;
+      const maxLen = 26;
+      if (dist < minLen || dist > maxLen) {
+        const pull = (dist < minLen ? -1 : 1) * 52 * dt;
+        const ux = dx / dist, uy = dy / dist;
+        q.vax += ux * pull; q.vay += uy * pull;
+        q.vbx -= ux * pull; q.vby -= uy * pull;
+      }
+
+      // Normalize endpoint speeds cleanly toward targetSpd
+      const spdA = Math.hypot(q.vax, q.vay) || 1;
+      const spdB = Math.hypot(q.vbx, q.vby) || 1;
+      q.vax = (q.vax / spdA) * targetSpd;
+      q.vay = (q.vay / spdA) * targetSpd;
+      q.vbx = (q.vbx / spdB) * targetSpd;
+      q.vby = (q.vby / spdB) * targetSpd;
+
+      // Keep ribbon history for modern neon trail effect (12 crisp lethal bars)
+      q.huePhase = (q.huePhase + dt * 68) % 360;
+      q.historyTimer += dt;
+      if (q.historyTimer >= 0.026) {
+        q.historyTimer = 0;
+        q.history.push({
+          ax: q.ax, ay: q.ay,
+          bx: q.bx, by: q.by,
+          hue: q.huePhase
+        });
+        if (q.history.length > 12) q.history.shift();
+      }
+
+      if (attractMode) continue;
+
+      // Check collision against active player TRAIL and player across ALL visible moving Qix bars!
+      const p = game.player;
+      if (p.drawing) {
+        // 1. Leading bar
+        let hitReason = barHitsTrailOrPlayer(q.ax, q.ay, q.bx, q.by, p);
+        // 2. Swept mid-bar between previous frame and current frame (anti-tunneling)
+        if (!hitReason) {
+          hitReason = barHitsTrailOrPlayer(
+            (prevAx + q.ax) * 0.5, (prevAy + q.ay) * 0.5,
+            (prevBx + q.bx) * 0.5, (prevBy + q.by) * 0.5,
+            p
+          );
+        }
+        // 3. All visible moving ribbon bars
+        if (!hitReason) {
+          for (let i = q.history.length - 1; i >= 0; i--) {
+            const h = q.history[i];
+            hitReason = barHitsTrailOrPlayer(h.ax, h.ay, h.bx, h.by, p);
+            if (hitReason) break;
+          }
+        }
+        if (hitReason) {
+          killPlayer(hitReason);
+          return;
+        }
+      }
+    }
+  }
+
+  function updateSparx(dt) {
+    // Periodic new Spark spawning
+    game.sparkSpawnTimer -= dt;
+    if (game.sparkSpawnTimer <= 0 && game.sparx.length < game.diff.maxSparx) {
+      game.sparkSpawnTimer = game.diff.sparkInterval;
+      // Spawn on perimeter farthest from player
+      let bestX = Math.floor(GRID_W / 2), bestY = 0, bestDist = -1;
+      for (let tries = 0; tries < 40; tries++) {
+        const rx = Math.floor(Math.random() * GRID_W);
+        const ry = Math.floor(Math.random() * GRID_H);
+        if (grid[idx(rx, ry)] === PERIMETER) {
+          const d = Math.hypot(rx - game.player.gx, ry - game.player.gy);
+          if (d > bestDist) { bestDist = d; bestX = rx; bestY = ry; }
+        }
+      }
+      const isSuper = game.level >= game.diff.superSparxLevel && game.sparx.length >= 2;
+      game.sparx.push(createSpark(game.sparx.length % 2 === 0, bestX, bestY, isSuper));
+      spawnBurst(bestX, bestY, 18, isSuper ? '#ff3b6b' : '#ffbe3b', 28);
+      audio.playSparkSpawn();
+      showToast(isSuper ? 'WARNING: SUPER SPARK DEPLOYED!' : 'NEW SPARK ON PERIMETER', 1.7);
+    }
+
+    const p = game.player;
+    const baseSpd = game.diff.sparkSpeed + (game.level - 1) * game.diff.sparkSpeedPerLevel;
+
+    for (const sp of game.sparx) {
+      sp.pulse += dt * 9;
+      const spd = sp.superMode ? baseSpd * 1.15 : baseSpd;
+      sp.moveAcc += spd * dt;
+
+      while (sp.moveAcc >= 1.0) {
+        sp.moveAcc -= 1.0;
+        sp.prevGx = sp.gx;
+        sp.prevGy = sp.gy;
+
+        if (sp.onTrail) {
+          // Super Spark chasing player's trail
+          if (!p.drawing || p.trail.length === 0) {
+            sp.onTrail = false;
+            const snapped = findNearestCellOfType(sp.gx, sp.gy, PERIMETER, 40);
+            if (snapped) { sp.gx = snapped.x; sp.gy = snapped.y; }
+          } else {
+            sp.trailIndex = Math.min(p.trail.length - 1, sp.trailIndex + 1);
+            const pt = p.trail[sp.trailIndex];
+            if (pt) { sp.gx = pt.x; sp.gy = pt.y; }
+          }
+          continue;
+        }
+
+        // Check if Super Spark can jump onto active trail start
+        if (sp.superMode && p.drawing && p.trail.length > 2) {
+          const st = p.trail[0];
+          if (Math.abs(sp.gx - st.x) + Math.abs(sp.gy - st.y) <= 1) {
+            sp.onTrail = true;
+            sp.trailIndex = 0;
+            continue;
+          }
+        }
+
+        // Wall-following order (CW: Right, Straight, Left, Back | CCW: Left, Straight, Right, Back)
+        const order = sp.clockwise
+          ? [(sp.dir + 1) % 4, sp.dir, (sp.dir + 3) % 4, (sp.dir + 2) % 4]
+          : [(sp.dir + 3) % 4, sp.dir, (sp.dir + 1) % 4, (sp.dir + 2) % 4];
+
+        let moved = false;
+        for (let k = 0; k < 4; k++) {
+          const d = order[k];
+          const nx = sp.gx + DX[d];
+          const ny = sp.gy + DY[d];
+          if (inBounds(nx, ny) && grid[idx(nx, ny)] === PERIMETER) {
+            sp.gx = nx;
+            sp.gy = ny;
+            sp.dir = d;
+            moved = true;
+            break;
+          }
+        }
+
+        if (!moved) {
+          const snapped = findNearestCellOfType(sp.gx, sp.gy, PERIMETER, 20);
+          if (snapped) { sp.gx = snapped.x; sp.gy = snapped.y; }
+        }
+      }
+
+      // Check player collision
+      if (p.invuln <= 0) {
+        const dist = Math.hypot(sp.gx - p.gx, sp.gy - p.gy);
+        if (dist < 1.85) {
+          killPlayer(sp.superMode ? 'ZAPPED BY SUPER SPARK!' : 'ZAPPED BY SPARK!');
+          return;
+        }
+      }
+    }
+  }
+
+  function updateEffects(dt) {
+    for (let i = game.particles.length - 1; i >= 0; i--) {
+      const pt = game.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vx *= Math.pow(0.08, dt);
+      pt.vy *= Math.pow(0.08, dt);
+      pt.life -= dt;
+      if (pt.life <= 0) game.particles.splice(i, 1);
+    }
+
+    for (let i = game.popups.length - 1; i >= 0; i--) {
+      const pop = game.popups[i];
+      pop.y -= 10 * dt;
+      pop.life -= dt;
+      if (pop.life <= 0) game.popups.splice(i, 1);
+    }
+
+    for (let i = game.claimFlashes.length - 1; i >= 0; i--) {
+      game.claimFlashes[i].life -= dt;
+      if (game.claimFlashes[i].life <= 0) game.claimFlashes.splice(i, 1);
+    }
+
+    if (game.shakeTime > 0) {
+      game.shakeTime = Math.max(0, game.shakeTime - dt);
+      if (game.shakeTime === 0) game.shakeMag = 0;
+    }
+
+    if (game.toastTimer > 0) {
+      game.toastTimer -= dt;
+      if (game.toastTimer <= 0) elToast.classList.remove('show');
+    }
+  }
+
+  /* =========================================================================
+   *  RENDERING ENGINE (60FPS MODERN NEON ARCADE)
+   * ========================================================================= */
+  function gxToPx(gx) { return game.playX + (gx + 0.5) * game.cellPx; }
+  function gyToPx(gy) { return game.playY + (gy + 0.5) * game.cellPx; }
+
+  function render() {
+    const W = game.viewW;
+    const H = game.viewH;
+    const theme = game.theme;
+
+    // 1. Deep space cyber backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, theme.bgTop);
+    bgGrad.addColorStop(1, theme.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle twinkling starfield
+    for (const st of game.stars) {
+      const alpha = st.a * (0.55 + 0.45 * Math.sin(game.time * st.twinkle + st.phase));
+      ctx.fillStyle = `rgba(170, 225, 255, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.save();
+    // Apply micro screen shake
+    if (game.shakeTime > 0) {
+      const mag = game.shakeMag * (game.shakeTime / 0.25);
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
+    const px = game.playX;
+    const py = game.playY;
+    const pw = game.playW;
+    const ph = game.playH;
+    const s = game.cellPx;
+
+    // 2. Arena dark floor + subtle neon coordinate grid
+    ctx.fillStyle = 'rgba(4, 7, 18, 0.88)';
+    ctx.fillRect(px, py, pw, ph);
+
+    ctx.strokeStyle = theme.gridLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const gridStep = s * 8;
+    for (let x = px; x <= px + pw; x += gridStep) {
+      ctx.moveTo(x, py);
+      ctx.lineTo(x, py + ph);
+    }
+    for (let y = py; y <= py + ph; y += gridStep) {
+      ctx.moveTo(px, y);
+      ctx.lineTo(px + pw, y);
+    }
+    ctx.stroke();
+
+    // 3. Cached claimed territory mosaic
+    ctx.drawImage(territoryCanvas, 0, 0, territoryCanvas.width, territoryCanvas.height, px, py, pw, ph);
+
+    // 4. Newly captured flash waves
+    for (const fl of game.claimFlashes) {
+      const ratio = fl.life / fl.maxLife;
+      ctx.save();
+      ctx.globalAlpha = ratio * 0.45;
+      ctx.fillStyle = fl.color;
+      ctx.fillRect(
+        px + fl.minX * s,
+        py + fl.minY * s,
+        (fl.maxX - fl.minX + 1) * s,
+        (fl.maxY - fl.minY + 1) * s
+      );
+      ctx.restore();
+    }
+
+    // 5. Glowing active PERIMETER rail (batched horizontal runs for speed)
+    ctx.save();
+    ctx.fillStyle = theme.perimeter;
+    ctx.shadowColor = theme.perimeterGlow;
+    ctx.shadowBlur = 10;
+    for (let y = 0; y < GRID_H; y++) {
+      let x = 0;
+      while (x < GRID_W) {
+        if (grid[idx(x, y)] === PERIMETER) {
+          let x2 = x + 1;
+          while (x2 < GRID_W && grid[idx(x2, y)] === PERIMETER) x2++;
+          ctx.fillRect(px + x * s, py + y * s, (x2 - x) * s + 0.4, s + 0.4);
+          x = x2;
+        } else {
+          x++;
+        }
+      }
+    }
+    ctx.restore();
+
+    // 6. Active player TRAIL beam (Cyan Fast vs Gold Slow)
+    const p = game.player;
+    if (p.drawing && p.trail.length > 1) {
+      const trailCol = p.drawSlow ? '#ffbe3b' : '#38e8ff';
+      const coreCol = p.drawSlow ? '#fff4cc' : '#e6fcff';
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Outer energy glow
+      ctx.strokeStyle = trailCol;
+      ctx.shadowColor = trailCol;
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = Math.max(3, s * 1.15);
+      ctx.beginPath();
+      ctx.moveTo(gxToPx(p.trail[0].x), gyToPx(p.trail[0].y));
+      for (let i = 1; i < p.trail.length; i++) {
+        ctx.lineTo(gxToPx(p.trail[i].x), gyToPx(p.trail[i].y));
+      }
+      ctx.stroke();
+
+      // White-hot laser core
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = coreCol;
+      ctx.lineWidth = Math.max(1.4, s * 0.45);
+      ctx.stroke();
+
+      // Draw Fuse burning spark if active!
+      if (game.fuse.active) {
+        const fi = Math.min(p.trail.length - 1, Math.floor(game.fuse.index));
+        // Scorched burned portion behind fuse
+        if (fi > 0) {
+          ctx.strokeStyle = 'rgba(255, 72, 42, 0.85)';
+          ctx.lineWidth = Math.max(2.5, s * 0.9);
+          ctx.beginPath();
+          ctx.moveTo(gxToPx(p.trail[0].x), gyToPx(p.trail[0].y));
+          for (let i = 1; i <= fi; i++) {
+            ctx.lineTo(gxToPx(p.trail[i].x), gyToPx(p.trail[i].y));
+          }
+          ctx.stroke();
+        }
+        const fpt = p.trail[fi];
+        if (fpt) {
+          const fx = gxToPx(fpt.x), fy = gyToPx(fpt.y);
+          const r = s * (1.8 + Math.sin(game.time * 40) * 0.5);
+          ctx.fillStyle = '#fff';
+          ctx.shadowColor = '#ff7b00';
+          ctx.shadowBlur = 20;
+          ctx.beginPath();
+          ctx.arc(fx, fy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 7. Render QIX Neon Holographic Ribbons
+    renderQixes();
+
+    // 8. Render SPARX Electric Orbs (when not on title screen)
+    if (game.mode !== 'TITLE') {
+      renderSparx();
+      renderPlayer();
+    }
+
+    // 9. Particles
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const pt of game.particles) {
+      const a = Math.max(0, pt.life / pt.maxLife);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(gxToPx(pt.x), gyToPx(pt.y), pt.size * (0.4 + a * 0.6), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 10. Floating Score Popups
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const pop of game.popups) {
+      const a = Math.min(1, pop.life / (pop.maxLife * 0.45));
+      ctx.globalAlpha = a;
+      ctx.font = '800 15px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.shadowColor = pop.color;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, gxToPx(pop.x), gyToPx(pop.y));
+    }
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function renderQixes() {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+
+    for (const q of game.qixes) {
+      const hist = q.history;
+      const len = hist.length;
+
+      // Translucent ribbon web connecting history frames
+      if (len >= 2) {
+        for (let i = 1; i < len; i++) {
+          const prev = hist[i - 1];
+          const cur = hist[i];
+          const t = i / len;
+          ctx.fillStyle = `hsla(${cur.hue}, 100%, 58%, ${(t * 0.085).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(gxToPx(prev.ax), gyToPx(prev.ay));
+          ctx.lineTo(gxToPx(prev.bx), gyToPx(prev.by));
+          ctx.lineTo(gxToPx(cur.bx), gyToPx(cur.by));
+          ctx.lineTo(gxToPx(cur.ax), gyToPx(cur.ay));
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // Iconic Qix trailing neon vectors
+      for (let i = 0; i < len; i++) {
+        const h = hist[i];
+        const t = (i + 1) / (len + 1);
+        const ax = gxToPx(h.ax), ay = gyToPx(h.ay);
+        const bx = gxToPx(h.bx), by = gyToPx(h.by);
+
+        const grad = ctx.createLinearGradient(ax, ay, bx, by);
+        grad.addColorStop(0, `hsla(${h.hue}, 100%, 62%, ${(t * 0.72).toFixed(3)})`);
+        grad.addColorStop(0.5, `hsla(${(h.hue + 55) % 360}, 100%, 72%, ${(t * 0.82).toFixed(3)})`);
+        grad.addColorStop(1, `hsla(${(h.hue + 115) % 360}, 100%, 62%, ${(t * 0.72).toFixed(3)})`);
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.2 + t * 2.4;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
+
+      // Active white-hot leading bar (the exact lethal hitbox!)
+      const ax = gxToPx(q.ax), ay = gyToPx(q.ay);
+      const bx = gxToPx(q.bx), by = gyToPx(q.by);
+      ctx.shadowColor = `hsl(${q.huePhase}, 100%, 62%)`;
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      // Glowing energy nodes on both endpoints
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ax, ay, 3.6, 0, Math.PI * 2);
+      ctx.arc(bx, by, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function renderSparx() {
+    ctx.save();
+    for (const sp of game.sparx) {
+      const frac = Math.min(1, sp.moveAcc);
+      const vx = sp.prevGx + (sp.gx - sp.prevGx) * frac;
+      const vy = sp.prevGy + (sp.gy - sp.prevGy) * frac;
+      const x = gxToPx(vx);
+      const y = gyToPx(vy);
+      const r = Math.max(6.5, game.cellPx * 1.45);
+      const primary = sp.superMode ? '#ff3b6b' : '#ffbe3b';
+      const secondary = sp.superMode ? '#ff99b6' : '#fff2a6';
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.shadowColor = primary;
+      ctx.shadowBlur = 16;
+
+      // Rotating electric cross-arcs
+      ctx.rotate(sp.pulse);
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const ang = (k * Math.PI) / 2;
+        ctx.moveTo(Math.cos(ang) * (r * 0.4), Math.sin(ang) * (r * 0.4));
+        ctx.lineTo(Math.cos(ang) * (r * 1.35), Math.sin(ang) * (r * 1.35));
+      }
+      ctx.stroke();
+
+      // Secondary counter-rotating diamond ring
+      ctx.rotate(-sp.pulse * 2.1);
+      ctx.strokeStyle = secondary;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(-r * 0.65, -r * 0.65, r * 1.3, r * 1.3);
+
+      // Core plasma orb
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function renderPlayer() {
+    const p = game.player;
+    // Blinking shield during invulnerability
+    if (p.invuln > 0 && Math.floor(game.time * 16) % 2 === 0) {
+      // still show shield ring softly
+    }
+    const frac = p.moving ? Math.min(1, p.moveAcc) : 1;
+    const vx = p.prevGx + (p.gx - p.prevGx) * frac;
+    const vy = p.prevGy + (p.gy - p.prevGy) * frac;
+    const x = gxToPx(vx);
+    const y = gyToPx(vy);
+    const r = Math.max(7.5, game.cellPx * 1.65);
+
+    const accent = p.drawing
+      ? (p.drawSlow ? '#ffbe3b' : '#38e8ff')
+      : '#ffffff';
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Invulnerability energy shield bubble
+    if (p.invuln > 0) {
+      ctx.strokeStyle = `rgba(46, 242, 166, ${(0.45 + 0.35 * Math.sin(game.time * 18)).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Glowing Qix diamond marker
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 18;
+    const pulse = 1 + Math.sin(game.time * 8) * 0.08;
+    ctx.scale(pulse, pulse);
+
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.lineTo(r, 0);
+    ctx.lineTo(0, r);
+    ctx.lineTo(-r, 0);
+    ctx.closePath();
+
+    ctx.fillStyle = p.drawing ? accent : '#38e8ff';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    // Inner bright core
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /* =========================================================================
+   *  MAIN ANIMATION LOOP
+   * ========================================================================= */
+  let lastTs = 0;
+
+  function frame(ts) {
+    if (!lastTs) lastTs = ts;
+    const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    game.time += rawDt;
+
+    if (game.mode === 'TITLE') {
+      // Live animated Qix attract mode behind title glass!
+      updateQixes(rawDt, true);
+      updateEffects(rawDt);
+    } else if (game.mode === 'PLAYING') {
+      if (game.hitStop > 0) {
+        game.hitStop = Math.max(0, game.hitStop - rawDt);
+        updateEffects(rawDt);
+      } else {
+        updatePlayer(rawDt);
+        if (game.mode === 'PLAYING') updateQixes(rawDt, false);
+        if (game.mode === 'PLAYING') updateSparx(rawDt);
+        updateEffects(rawDt);
+      }
+    } else {
+      updateEffects(rawDt);
+    }
+
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  /* =========================================================================
+   *  UI & KEYBOARD EVENTS
+   * ========================================================================= */
+  function togglePause() {
+    if (game.mode === 'PLAYING') {
+      game.mode = 'PAUSED';
+      audio.stopDrawHum();
+      audio.stopFuseSound();
+      pauseOverlay.classList.remove('hidden');
+      pauseBtn.textContent = '▶';
+    } else if (game.mode === 'PAUSED') {
+      game.mode = 'PLAYING';
+      pauseOverlay.classList.add('hidden');
+      pauseBtn.textContent = '⏸';
+    }
+  }
+
+  function showTitleMenu() {
+    game.mode = 'TITLE';
+    keysDown.clear();
+    dirStack.length = 0;
+    game.player.drawing = false;
+    game.player.trail = [];
+    game.fuse.active = false;
+    game.fuse.index = 0;
+    audio.stopDrawHum();
+    audio.stopFuseSound();
+    elToast.classList.remove('show');
+    game.toastTimer = 0;
+    pauseOverlay.classList.add('hidden');
+    levelOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    titleOverlay.classList.remove('hidden');
+    pauseBtn.textContent = '⏸';
+
+    // Reset attract Qix
+    grid.fill(EMPTY);
+    for (let x = 0; x < GRID_W; x++) { grid[idx(x, 0)] = PERIMETER; grid[idx(x, GRID_H - 1)] = PERIMETER; }
+    for (let y = 0; y < GRID_H; y++) { grid[idx(0, y)] = PERIMETER; grid[idx(GRID_W - 1, y)] = PERIMETER; }
+    game.theme = THEMES[0];
+    game.qixes = [createQix(-18, -4, 0), createQix(18, 6, 140)];
+    rebuildTerritoryCache();
+  }
+
+  function toggleMusic() {
+    audio.init();
+    audio.setMusicEnabled(!audio.musicEnabled);
+    musicBtn.classList.toggle('off', !audio.musicEnabled);
+    audio.playUiClick();
+  }
+
+  function toggleSfx() {
+    audio.init();
+    audio.setSfxEnabled(!audio.sfxEnabled);
+    sfxBtn.classList.toggle('off', !audio.sfxEnabled);
+    sfxBtn.textContent = audio.sfxEnabled ? '🔊 SFX' : '🔇 SFX';
+    if (audio.sfxEnabled) audio.playUiClick();
+  }
+
+  // Expose tiny bridge for native macOS app menu shortcuts
+  window.ZONER_BRIDGE = {
+    newGame: () => startNewGame(game.diffKey),
+    togglePause,
+    toggleMusic,
+    toggleSfx,
+    showTitleMenu
+  };
+
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+
+    if (code === 'KeyP' || code === 'Escape') {
+      if (game.mode === 'PLAYING' || game.mode === 'PAUSED') togglePause();
+      return;
+    }
+    if (code === 'KeyM') { toggleMusic(); return; }
+    if (code === 'KeyN') { toggleSfx(); return; }
+
+    if (code === 'Enter') {
+      if (game.mode === 'TITLE') { startNewGame(game.diffKey); return; }
+      if (game.mode === 'LEVEL_CLEAR') {
+        levelOverlay.classList.add('hidden');
+        game.mode = 'PLAYING';
+        setupLevel(game.level + 1);
+        return;
+      }
+      if (game.mode === 'GAME_OVER') { startNewGame(game.diffKey); return; }
+    }
+
+    if (!keysDown.has(code)) {
+      keysDown.add(code);
+      const d = keyToDir(code);
+      if (d !== -1) {
+        const existing = dirStack.indexOf(d);
+        if (existing !== -1) dirStack.splice(existing, 1);
+        dirStack.unshift(d);
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    keysDown.delete(code);
+    const d = keyToDir(code);
+    if (d !== -1) {
+      const existing = dirStack.indexOf(d);
+      if (existing !== -1) dirStack.splice(existing, 1);
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    keysDown.clear();
+    dirStack.length = 0;
+  });
+
+  // Difficulty card selection
+  document.querySelectorAll('.diff-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      audio.init();
+      audio.playUiClick();
+      document.querySelectorAll('.diff-card').forEach((c) => c.classList.remove('selected'));
+      card.classList.add('selected');
+      game.diffKey = card.dataset.diff;
+      game.diff = DIFFICULTIES[game.diffKey];
+      updateHud();
+    });
+  });
+
+  document.getElementById('startBtn').addEventListener('click', () => startNewGame(game.diffKey));
+  document.getElementById('resumeBtn').addEventListener('click', togglePause);
+  document.getElementById('menuFromPauseBtn').addEventListener('click', showTitleMenu);
+  document.getElementById('nextLevelBtn').addEventListener('click', () => {
+    audio.playUiClick();
+    levelOverlay.classList.add('hidden');
+    game.mode = 'PLAYING';
+    setupLevel(game.level + 1);
+  });
+  document.getElementById('menuFromClearBtn').addEventListener('click', () => {
+    audio.playUiClick();
+    showTitleMenu();
+  });
+  document.getElementById('retryBtn').addEventListener('click', () => startNewGame(game.diffKey));
+  document.getElementById('menuFromOverBtn').addEventListener('click', showTitleMenu);
+
+  musicBtn.addEventListener('click', () => { musicBtn.blur(); toggleMusic(); });
+  sfxBtn.addEventListener('click', () => { sfxBtn.blur(); toggleSfx(); });
+  pauseBtn.addEventListener('click', () => { pauseBtn.blur(); togglePause(); });
+  quitBtn.addEventListener('click', () => {
+    quitBtn.blur();
+    audio.init();
+    audio.playUiClick();
+    showTitleMenu();
+  });
+
+  window.addEventListener('resize', resize);
+
+  // Boot!
+  initStars();
+  showTitleMenu();
+  resize();
+  updateHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

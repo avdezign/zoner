@@ -1,0 +1,5 @@
+# macOS Finder & build artifacts
+.DS_Store
+ZONER.app/
+macos/.build_tmp/
+*.zip
